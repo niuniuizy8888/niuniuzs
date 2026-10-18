@@ -1,0 +1,23 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Release archives (build on demand; do not track dated zips)
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Local plugin runtime config / secrets (created after enable)
+addons/niuniuzs/data/config.php
+addons/niuniuzs/data/*.lock
+
+# Backups / temp
+*.bak
+*.bak-*
+*.tmp
+*.log
