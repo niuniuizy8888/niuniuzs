@@ -1,0 +1,67 @@
+--- a/application/admin/controller/Auto.php
++++ b/application/admin/controller/Auto.php
+@@ -578,24 +578,46 @@
+     }
+     //自动海报
+     public function autoposter()
+-{
+-    $data = $this->apidata();
+-    $param = input();
+-    $v = $param['mode'];
+-    $levl = $param['levl'];
+-    $num = 0;
+-    foreach ($data['hb'][$v] as $key => $value) {
+-        $dbid = $value['dbid'];
+-        $image_url = $value['image_url'];
+-        $sql="update mac_vod set vod_pic_slide='$image_url' , vod_level=$levl where  vod_douban_id=$dbid";
+-        $result = Db::execute($sql); 
+-        if ($result > 0) {
+-            $num++;
+-        }
+-    }
+-    $msg = "自动更新了 $num 条到推荐等级 $levl";
+-    return $this->success($msg, 'auto/poster');
+-}
++    {
++        $data = $this->apidata();
++        $param = input();
++        $mode = isset($param['mode']) && is_scalar($param['mode']) ? (string)$param['mode'] : '';
++        $level = max(0, min(9, (int)($param['levl'] ?? 0)));
++        if (!isset($data['hb'][$mode]) || !is_array($data['hb'][$mode])) {
++            return $this->error('海报数据不存在');
++        }
++        $items = [];
++        foreach ($data['hb'][$mode] as $value) {
++            if (!is_array($value) || !isset($value['dbid'], $value['image_url'])
++                || (!is_int($value['dbid']) && !is_string($value['dbid'])) || !is_string($value['image_url'])) {
++                continue;
++            }
++            $id = trim((string)$value['dbid']);
++            $dbid = ctype_digit($id) ? filter_var(ltrim($id, '0'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
++            $image = trim($value['image_url']);
++            $parts = @parse_url($image);
++            if ($dbid !== false && !empty($parts['host']) && isset($parts['scheme'])
++                && in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
++                $items[$dbid] = $image;
++            }
++        }
++        $num = 0;
++        if ($items) {
++            Db::startTrans();
++            try {
++                foreach ($items as $dbid => $image) {
++                    $num += (int)Db::name('vod')->where('vod_douban_id', $dbid)->update([
++                        'vod_pic_slide' => $image, 'vod_level' => $level,
++                    ]);
++                }
++                Db::commit();
++            } catch (\Throwable $e) {
++                Db::rollback();
++                return $this->error('海报更新失败，已回滚：' . $e->getMessage());
++            }
++        }
++        return $this->success("自动更新了 $num 条到推荐等级 $level", 'auto/poster');
++    }
+   
+     public function news()
+     {

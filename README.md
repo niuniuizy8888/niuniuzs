@@ -47,3 +47,15 @@
 - 心跳定时任务不写入核心「定时任务」（核心定时任务只认内置类型），改为服务器 crontab 调用 `api.php/auto/heartbeat`。
 - 不支持在线覆盖升级：升级时下载新版插件包，覆盖 `addons/niuniuzs/` 后在插件管理里先禁用再启用。
 - 后台入口改名（如 admin.php → xxx.php）不影响使用；对外接口固定走 `api.php`（如改过 api 入口名，在商店端登记时注意）。
+
+## 海报更新报 SQLSTATE[42000] / 1064
+
+旧版 `application/admin/controller/Auto.php` 的 `autoposter()` 把豆瓣 ID、图片地址和推荐等级直接拼进 SQL。商店海报没有豆瓣 ID 时，语句会以 `WHERE vod_douban_id=` 结束，触发 `near '' at line 1`；图片地址含单引号也会破坏旧版 SQL。旧版还写死了 `mac_` 表前缀。
+
+本仓库的 `Poster` 服务使用参数绑定，过滤空值、非正整数和不合法的图片地址；展示的可匹配数量与实际更新使用同一份有效数据，更新条数按实际影响的影片行数统计。备份失败会中止，批量更新异常会回滚。
+
+- **当前独立插件版**：按上面的升级步骤更新插件并重新启用，确认站点 `application/common/service/nnzs/Poster.php` 已更新；只覆盖插件目录而不重新启用，运行文件仍可能是旧版。
+- **仍在使用旧版 `auto/autoposter`**：先备份 `application/admin/controller/Auto.php`，在站点根目录执行 `git apply --check /补丁路径/legacy-autoposter.patch`，检查通过后再执行 `git apply /补丁路径/legacy-autoposter.patch`。补丁见 [patches/legacy-autoposter.patch](patches/legacy-autoposter.patch)，只替换 `autoposter()`，保留其余旧版功能；检查不通过时不要强行覆盖整个控制器。
+- **maccms10_niuniuzs 整合版**：当前 `Auto.php` 已将旧入口重定向到 `nnzs/posterapply`，不适用上述旧版补丁，也不要重复安装独立插件。如果仍看到相同错误，请核对服务器实际文件与仓库版本，并查看报错中的 SQL 和文件行号。
+
+海报没有有效豆瓣 ID 时会跳过，不会凭片名或空 ID 覆盖影片；全部被跳过时更新 0 条属于正常结果。数据库报错还可能有其他原因，仅凭错误编号不能确定站点运行的是哪一版。

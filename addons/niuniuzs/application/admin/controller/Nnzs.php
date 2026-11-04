@@ -339,7 +339,11 @@ class Nnzs extends Base
             return $r;
         }
         $levl = max(0, min(9, (int)input('levl/d', 0)));
-        $n = Poster::apply(input('mode'), $levl);
+        try {
+            $n = Poster::apply(input('mode'), $levl);
+        } catch (\Throwable $e) {
+            return $this->error($e->getMessage());
+        }
         if ($n === false) {
             return $this->error('海报数据不存在');
         }
