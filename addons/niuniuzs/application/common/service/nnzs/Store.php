@@ -128,6 +128,38 @@ class Store
         ];
     }
 
+    /** 未返回统计时保持未知，不能把缺失值展示为 0 个站点。 */
+    public static function siteCount(array $data)
+    {
+        $value = $data['code']['site_num'] ?? null;
+        if ((!is_int($value) && !is_string($value)) || !preg_match('/^[0-9]{1,12}$/', (string)$value)) {
+            return null;
+        }
+        return number_format((int)$value);
+    }
+
+    /** 优先使用商店配置的客服，兼容仅在导航链接中提供客服的商店。 */
+    public static function supportLink(array $data)
+    {
+        $url = $data['code']['qq'] ?? '';
+        $url = is_string($url) ? trim($url) : '';
+        if (!mac_is_http_url($url)) {
+            $url = '';
+            foreach ($data['nvalist'] ?? [] as $link) {
+                $name = $link['name'] ?? '';
+                $href = $link['url'] ?? '';
+                if (is_string($name) && preg_match('/^(?:(?:TG|Telegram)\s*客服|在线客服|客服)$/iu', trim($name))
+                    && is_string($href) && mac_is_http_url(trim($href))) {
+                    $url = trim($href);
+                    break;
+                }
+            }
+        }
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        $telegram = in_array($host, ['t.me', 'telegram.me', 'www.t.me', 'www.telegram.me'], true);
+        return ['url' => $url, 'label' => $telegram ? 'TG客服' : '在线客服'];
+    }
+
     /** 根据 apiinfo 找资源站条目 */
     public static function findApi($apiinfo, ?array $data = null)
     {

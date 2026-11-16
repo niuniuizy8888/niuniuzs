@@ -1,48 +1,51 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
-    {include file="../../../application/admin/view/nnzs/nav" /}
-    <div class="my-toolbar-box">
-        <div class="layui-btn-group">
-            <a class="layui-btn layui-btn-primary j-ajax" data-href="{:url('nnzs/importv')}" confirm="导入影视分类：只新增本站没有的同名分类，确定？">导入影视分类</a>
-            <a class="layui-btn layui-btn-primary j-ajax" data-href="{:url('nnzs/importx')}" confirm="导入X分类：只新增本站没有的同名分类，确定？">导入X分类</a>
-            <a class="layui-btn layui-btn-danger j-ajax" data-href="{:url('nnzs/cleartype')}" confirm="将清空本站全部分类（执行前自动备份），确定？">清空现有分类</a>
-            <a class="layui-btn layui-btn-primary j-ajax" data-href="{:url('nnzs/refresh')}" confirm="清除缓存并重新拉取助手服务端数据？">刷新</a>
-        </div>
-        <span class="nnzs-tip">「一键接入」= 采集接口 + 播放器 + 分类绑定（本站已有同名分类才绑定）+ 每小时定时采集。</span>
-    </div>
-    <table class="layui-table" lay-size="sm">
-        <thead>
-        <tr><th width="70">类型</th><th>资源推荐</th><th width="90">官网</th><th width="90">采集接口</th><th width="70">播放器</th><th width="110">接入</th><th width="210">采集</th></tr>
-        </thead>
-        <tbody>
-        {volist name="list" id="vo"}
-        <tr>
-            <td><span class="layui-badge layui-bg-blue">{$vo.type|default=''|htmlspecialchars}</span></td>
-            <td>{$vo.name|htmlspecialchars}{if condition="!empty($vo['newname'])"}【{$vo.newname|htmlspecialchars}】{/if}
-                {if condition="!empty($vo['sn_name'])"} <span class="nnzs-tip">{$vo.sn_name|htmlspecialchars}</span>{/if}
-            </td>
-            <td>{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer">访问</a>{else /}<span class="nnzs-tip">-</span>{/if}</td>
-            <td>{if condition="$vo.collect_id"}<span class="nnzs-badge-ok">已添加</span>{else}<span class="nnzs-badge-no">未添加</span>{/if}</td>
-            <td>{if condition="$vo.has_player"}<span class="nnzs-badge-ok">已添加</span>{else}<span class="nnzs-badge-no">未添加</span>{/if}</td>
-            <td>
-                {if condition="$vo.valid"}
-                <a class="layui-btn layui-btn-xs j-ajax" data-href="{:url('nnzs/oneclick')}?apiinfo={$vo.apiinfo|rawurlencode}" confirm="一键接入「{$vo.name|htmlspecialchars}」？">一键接入</a>
-                {else}<span class="nnzs-tip">数据不完整</span>{/if}
-            </td>
-            <td>
-                {if condition="$vo.valid"}
-                <a class="layui-badge-rim" href="{:url('collect/api')}?ac=list&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">浏览</a>
-                <a class="layui-badge-rim" href="{:url('collect/api')}?ac=cj&h=24&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">当天</a>
-                <a class="layui-badge-rim" href="{:url('collect/api')}?ac=cj&h=168&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">本周</a>
-                <a class="layui-badge-rim" href="{:url('collect/api')}?ac=cj&h=&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">全部</a>
-                {/if}
-            </td>
-        </tr>
-        {/volist}
-        {if condition="empty($list)"}<tr><td colspan="7" align="center">暂无资源推荐数据（助手服务端不可达或未返回列表）</td></tr>{/if}
-        </tbody>
-    </table>
+{include file="$nnzs_nav" /}
+<style>
+.nnzs-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 18px}.nnzs-flow div{padding:14px;background:#f4faf8;border:1px solid #dfeee7;border-radius:5px}.nnzs-flow b{color:#169975;margin-right:8px}.nnzs-flow small{display:block;color:#777;margin:6px 0 0 24px}.nnzs-source-actions{display:flex;flex-wrap:wrap;gap:7px}.nnzs-source-actions .layui-btn{margin-left:0}.nnzs-resource-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}.nnzs-resource-toolbar input{max-width:230px;margin-left:auto}.nnzs-source-table{overflow-x:auto}.nnzs-source-table table{min-width:850px}.nnzs-source-meta{font-size:12px;color:#888;margin-top:6px}.nnzs-source-meta a{color:#169975;margin-right:10px}@media(max-width:700px){.nnzs-flow{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="layui-card">
+<div class="layui-card-header" style="font-size:18px">视频采集 <span class="nnzs-tip">先选分类，再开始采集</span></div>
+<div class="layui-card-body">
+<div class="nnzs-flow">
+<div><b>STEP 1</b>选择分类<small>导入缺少的分类，匹配已有分类</small></div>
+<div><b>STEP 2</b>采集设置<small>设置线路名称、播放器与采集方式</small></div>
+<div><b>STEP 3</b>确认保存<small>确认分类和绑定后再写入本站</small></div>
+<div><b>STEP 4</b>开始采集<small>今日、全部或云端异步采集</small></div>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
-</body>
-</html>
+<div class="nnzs-resource-toolbar">
+<a class="layui-btn layui-btn-normal" href="{:url('nnzs/setup')}?kind=template&key=v">导入影视分类</a>
+<a class="layui-btn layui-btn-warm" href="{:url('nnzs/setup')}?kind=template&key=x">导入 X 分类</a>
+<a class="layui-btn layui-btn-primary" href="{:url('nnzs/rsync')}">查看异步任务</a>
+<a class="layui-btn layui-btn-primary nnzs-ajax" data-href="{:url('nnzs/refresh')}" confirm="清除缓存并重新拉取资源数据？">刷新资源</a>
+<input id="nnzs-source-search" class="layui-input" placeholder="搜索资源站" aria-label="搜索资源站">
+</div>
+<p class="nnzs-tip">分类导入支持勾选，不覆盖已有分类。每个资源站可单独选择分类、手动绑定及设置播放器；云端异步采集需要本站可被公网访问。</p>
+<div class="nnzs-source-table"><table class="layui-table" lay-size="sm">
+<thead><tr><th>资源站</th><th width="110">配置状态</th><th width="150">分类 / 播放器</th><th width="250">采集内容</th><th width="110">任务管理</th></tr></thead>
+<tbody>
+{volist name="list" id="vo"}
+<tr data-source-name="{$vo.name|htmlspecialchars}">
+<td><strong>{$vo.name|htmlspecialchars}</strong><div class="nnzs-source-meta">{$vo.type|default=''|htmlspecialchars}
+{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer">官网</a>{/if}
+{if condition="!empty($vo['tg']) && mac_is_http_url($vo['tg'])"}<a href="{$vo.tg|htmlspecialchars}" target="_blank" rel="noopener noreferrer">TG 群组</a>{/if}</div></td>
+<td>{if condition="$vo.ready"}<span class="nnzs-badge-ok">已配置</span>{elseif condition="$vo.collect_id" /}<span style="color:#c88412">待完成配置</span>{else /}<span class="nnzs-badge-no">待配置</span>{/if}<div class="nnzs-source-meta">已绑定 {$vo.bound_count} 个分类</div></td>
+<td>{if condition="$vo.valid"}<a class="layui-btn layui-btn-sm" href="{:url('nnzs/setup')}?kind=source&key={$vo.apiinfo|rawurlencode}">{if condition="$vo.collect_id"}配置采集{else /}一键采集{/if}</a><div class="nnzs-source-meta">选择分类 / 绑定 / 播放器</div>{else /}<span class="nnzs-tip">资源数据不完整</span>{/if}</td>
+<td>{if condition="$vo.ready"}<div class="nnzs-source-actions">
+<a class="layui-btn layui-btn-xs layui-btn-primary" href="{:url('collect/api')}?ac=cj&h=24&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">今日</a>
+<a class="layui-btn layui-btn-xs layui-btn-primary" href="{:url('collect/api')}?ac=cj&h=168&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">本周</a>
+<a class="layui-btn layui-btn-xs layui-btn-primary" href="{:url('collect/api')}?ac=cj&h=&type=2&mid=1&opt=0&sync_pic_opt=0&filter=0&cjflag={$vo.cjflag}&cjurl={$vo.api|rawurlencode}">全部</a>
+<button type="button" class="layui-btn layui-btn-xs layui-btn-normal nnzs-open-async" data-code="{$vo.apiinfo|htmlspecialchars}" data-name="{$vo.name|htmlspecialchars}">云端异步采集</button>
+</div><div class="nnzs-source-meta">按已保存的分类绑定采集</div>
+{else /}<button type="button" class="layui-btn layui-btn-xs layui-btn-disabled" disabled>云端异步采集</button><div class="nnzs-source-meta">先完成分类和播放器设置</div>{/if}</td>
+<td>{if condition="$vo.ready"}<a class="layui-btn layui-btn-xs layui-btn-primary nnzs-ajax" data-href="{:url('nnzs/collecttask')}?from_code={$vo.apiinfo|rawurlencode}" confirm="添加每小时采集当天更新的定时任务？">添加定时任务</a>{else /}<span class="nnzs-tip">完成配置后可添加</span>{/if}</td>
+</tr>
+{/volist}
+{if condition="empty($list)"}<tr><td colspan="5" align="center">暂未获取到资源站，请检查服务端连接后刷新。</td></tr>{/if}
+</tbody></table></div>
+</div></div>
+</div>
+{include file="$nnzs_public_foot" /}
+{include file="$nnzs_async" /}
+<script>document.getElementById('nnzs-source-search').addEventListener('input',function(){var q=this.value.toLowerCase();document.querySelectorAll('[data-source-name]').forEach(function(row){row.style.display=row.getAttribute('data-source-name').toLowerCase().indexOf(q)<0?'none':'';});});</script>
+</body></html>

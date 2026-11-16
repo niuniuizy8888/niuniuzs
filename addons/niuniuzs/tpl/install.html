@@ -1,11 +1,11 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     <div class="layui-card">
         <div class="layui-card-header">牛牛助手MacCms10安全优化版本</div>
         <div class="layui-card-body">
             <p class="nnzs-tip">生成远程接口口令，并按选择导入分类、接入资源（采集接口 + 播放器 + 分类绑定 + 定时任务）。助手服务端：{$conf.api_url|htmlspecialchars}</p>
             <form class="layui-form" method="post" action="{:url('nnzs/install')}" style="margin-top:10px">
-                <input type="hidden" name="__token__" value="{:mac_csrf_token()}">
+                <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
                 <div class="layui-form-item"><label class="layui-form-label">导入分类</label>
                     <div class="layui-input-block">
                         <input type="radio" name="type" value="1" title="影视分类" checked>
@@ -35,6 +35,6 @@
         </div>
     </div>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
+{include file="$nnzs_public_foot" /}
 </body>
 </html>

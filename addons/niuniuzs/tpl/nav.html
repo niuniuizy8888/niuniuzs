@@ -1,7 +1,11 @@
 <style>
 .nnzs-box{padding:10px}
-.nnzs-nav{margin:0 0 12px}
+.nnzs-nav{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.nnzs-nav .layui-tab-title{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden}
 .nnzs-nav .layui-tab-title li a{display:block}
+.nnzs-nav a.nnzs-contact{display:inline-flex;flex:none;align-items:center;padding:0 14px;min-height:32px;line-height:1.3;border-radius:4px;background:#087786;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;text-decoration:none}
+.nnzs-nav a.nnzs-contact:hover,.nnzs-nav a.nnzs-contact:focus{background:#075e69;color:#fff;text-decoration:none}
+.nnzs-nav a.nnzs-contact:focus-visible{outline:2px solid #075e69;outline-offset:2px}
 .nnzs-kv td:first-child{width:140px;color:#666}
 .nnzs-stat .layui-card-body{font-size:26px;line-height:40px;color:#1E9FFF}
 .nnzs-stat .layui-card-header{color:#666}
@@ -13,14 +17,18 @@
 <div class="layui-tab layui-tab-brief nnzs-nav">
     <ul class="layui-tab-title">
         <li {if condition="$nnzs_tab eq 'index'"}class="layui-this"{/if}><a href="{:url('nnzs/index')}">牛牛助手</a></li>
-        <li {if condition="$nnzs_tab eq 'resource'"}class="layui-this"{/if}><a href="{:url('nnzs/resource')}">资源推荐</a></li>
-        <li {if condition="$nnzs_tab eq 'news'"}class="layui-this"{/if}><a href="{:url('nnzs/news')}">资讯采集</a></li>
+        <li {if condition="$nnzs_tab eq 'resource' || $nnzs_tab eq 'setup'"}class="layui-this"{/if}><a href="{:url('nnzs/resource')}">资源推荐</a></li>
         <li {if condition="$nnzs_tab eq 'poster'"}class="layui-this"{/if}><a href="{:url('nnzs/poster')}">影视海报</a></li>
-        <li {if condition="$nnzs_tab eq 'replace'"}class="layui-this"{/if}><a href="{:url('nnzs/replace')}">批量替换</a></li>
         <li {if condition="$nnzs_tab eq 'crons'"}class="layui-this"{/if}><a href="{:url('nnzs/crons')}">采集任务</a></li>
         <li {if condition="$nnzs_tab eq 'rsync'"}class="layui-this"{/if}><a href="{:url('nnzs/rsync')}">异步采集</a></li>
         <li {if condition="$nnzs_tab eq 'config'"}class="layui-this"{/if}><a href="{:url('nnzs/config')}">助手设置</a></li>
-        <li {if condition="$nnzs_tab eq 'service'"}class="layui-this"{/if}>{if condition="!empty($nnzs_ad.qq) && mac_is_http_url($nnzs_ad.qq)"}<a href="{$nnzs_ad.qq|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">在线客服</a>{else /}<a href="{:url('nnzs/service')}">在线客服</a>{/if}</li>
     </ul>
+    {if condition="!empty($nnzs_ad.qq) && mac_is_http_url($nnzs_ad.qq)"}
+    <a class="nnzs-contact" href="{$nnzs_ad.qq|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$nnzs_ad.contact_label|htmlspecialchars}</a>
+    {else /}<a class="nnzs-contact" href="{:url('nnzs/service')}">在线客服</a>{/if}
 </div>
-{include file="../../../application/admin/view/nnzs/ad" /}
+<div class="nnzs-usage" style="margin:0 0 12px;color:#666">{if condition="$nnzs_site_count !== null"}已有 <strong style="color:#16a085">{$nnzs_site_count|htmlspecialchars}</strong> 个站点使用牛牛助手{else /}使用站点数量暂未获取{/if}</div>
+{if condition="$nnzs_tab neq 'setup'"}
+{include file="$nnzs_ad_template" /}
+{/if}
+{include file="$nnzs_js" /}

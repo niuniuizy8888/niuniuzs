@@ -4,6 +4,8 @@ namespace app\admin\controller;
 use app\common\service\nnzs\ArtTheme;
 use app\common\service\nnzs\Backup;
 use app\common\service\nnzs\Config;
+use app\common\service\nnzs\ConfigFile;
+use app\common\service\nnzs\CollectionSetup;
 use app\common\service\nnzs\Cron;
 use app\common\service\nnzs\Group;
 use app\common\service\nnzs\Installer;
@@ -17,11 +19,11 @@ use app\common\service\nnzs\Upgrade;
 use app\common\service\nnzs\TypeImporter;
 
 /**
- * 牛牛助手（原独立插件，已并入后台）。
+ * 牛牛助手独立插件后台。
  *
  * 页面：index 概览 / resource 资源站 / news 资讯 / poster 海报 / replace 批量替换 / crons 定时任务 / config 设置 / install 初始化
  * 动作：一律 POST + CSRF 令牌；直接 GET 打开时给出二次确认页（便于旧书签/旧链接继续可用）。
- * 危险操作（清空分类、重置会员组权限、海报批量改库、批量替换）在权限树里单独列出，可按角色单独授权。
+ * 权限沿用官方后台的插件管理授权，兼容已有的单项授权。
  */
 class Nnzs extends Base
 {
@@ -29,7 +31,27 @@ class Nnzs extends Base
     {
         parent::__construct();
         Config::all();   // 触发旧配置迁移
+        // 旧版官方后台没有 CsrfGuard，新版也允许关闭；插件写操作始终校验令牌。
+        if ($this->request->isPost()) {
+            $token = $this->request->post('__token__', '', null);
+            if ($token === '') {
+                $token = $this->request->header('x-csrf-token', '');
+            }
+            if (!nnzs_csrf_check($token)) {
+                throw new \think\exception\HttpResponseException(json(['code' => 0, 'msg' => '令牌校验失败，请刷新页面重试'], 403));
+            }
+        }
         $this->assign('nnzs_installed', Config::isInstalled());
+    }
+
+    /** 官方权限树没有插件节点，沿用「插件管理」授权；已有单项授权也继续有效。 */
+    public function check_auth($c, $a)
+    {
+        if (parent::check_auth($c, $a)) {
+            return true;
+        }
+        $auth = ',' . strtolower((string)($this->_admin['admin_auth'] ?? '')) . ',';
+        return strtolower((string)$c) === 'nnzs' && strpos($auth, ',addon/index,') !== false;
     }
 
     /* ---------------- 内部 ---------------- */
@@ -44,18 +66,48 @@ class Nnzs extends Base
         $this->assign('title', '牛牛助手');
         $this->assign('store_url', Config::apiUrl());
         $this->assign('nnzs_tab', $tpl);
-        // 商店广告位：与原插件一致，默认开启、每个助手页面都显示（无开关）
+        // 商店广告位默认开启，由各页面决定展示位置。
         if (!isset($vars['nnzs_ad'])) {
-            try { $sd = Store::data(); } catch (\Throwable $e) { $sd = []; }
+            try { $sd = $vars['d'] ?? Store::data(); } catch (\Throwable $e) { $sd = []; }
+            $contact = Store::supportLink($sd);
+            $contactUrl = rtrim($contact['url'], '/');
+            $otherLink = function ($link) use ($contactUrl) {
+                $url = $link['url'] ?? '';
+                return is_string($url) && rtrim(trim($url), '/') !== $contactUrl;
+            };
             $this->assign('nnzs_ad', [
-                'imgadlist' => $sd['imgadlist'] ?? [], 'imglist' => $sd['imglist'] ?? [], 'nvalist' => $sd['nvalist'] ?? [],
-                'qq' => $sd['code']['qq'] ?? '', 'info' => Store::richHtml($sd['info'] ?? ''),
+                'imgadlist' => $sd['imgadlist'] ?? [], 'imglist' => array_values(array_filter($sd['imglist'] ?? [], $otherLink)),
+                'nvalist' => array_values(array_filter($sd['nvalist'] ?? [], $otherLink)),
+                'qq' => $contact['url'], 'contact_label' => $contact['label'], 'info' => Store::richHtml($sd['info'] ?? ''),
             ]);
         }
+        $this->assign('nnzs_site_count', Store::siteCount(isset($sd) ? $sd : []));
         foreach ($vars as $k => $v) {
             $this->assign($k, $v);
         }
-        return $this->fetch('admin@nnzs/' . $tpl);
+        // 插件模板始终读取自身目录，公共头尾跟随当前后台，兼容 view / view_new。
+        $templates = ADDON_PATH . 'niuniuzs' . DS . 'tpl' . DS;
+        // 官方 Init 可能把 view_path 留在前台主题，不能仅凭 public/head 存在就采用。
+        $adminRoot = realpath(APP_PATH . 'admin');
+        $viewPath = realpath((string)$this->view->engine->config('view_path'));
+        $adminView = $viewPath !== false ? $viewPath . DS : '';
+        if (!$adminRoot || strpos($adminView, $adminRoot . DS) !== 0
+            || !is_file($adminView . 'public' . DS . 'head.html')) {
+            $adminView = APP_PATH . 'admin' . DS
+                . (is_file(APP_PATH . 'admin/view/public/head.html') ? 'view' : 'view_new') . DS;
+        }
+        $this->assign([
+            'nnzs_public_head' => $adminView . 'public' . DS . 'head.html',
+            'nnzs_public_foot' => $adminView . 'public' . DS . 'foot.html',
+            'nnzs_nav' => $templates . 'nav.html',
+            'nnzs_ad_template' => $templates . 'ad.html',
+            'nnzs_js' => $templates . 'js.html',
+            'nnzs_setup_js' => $templates . 'setup_js.html',
+            'nnzs_async' => $templates . 'async.html',
+        ]);
+        // 切换后台布局时不可复用含另一套公共模板的编译缓存。
+        $this->view->config('cache_prefix', 'nnzs_' . md5($adminView) . '_');
+        return $this->fetch($templates . $tpl . '.html');
     }
 
     /** 非 POST 时渲染二次确认页（带令牌的表单，回 POST 到当前地址） */
@@ -90,7 +142,6 @@ class Nnzs extends Base
             return $this->redirect('nnzs/install');
         }
         $d = $this->storeData();
-        $d['info_html'] = Store::richHtml($d['info'] ?? '');
         $stat = [
             'collect' => (int)\think\Db::name('collect')->count(),
             'type'    => (int)\think\Db::name('type')->count(),
@@ -110,6 +161,8 @@ class Nnzs extends Base
         $d = $this->storeData();
         $collects = \think\Db::name('collect')->column('collect_id', 'collect_url');
         $players = config('vodplayer');
+        $bindings = ConfigFile::read('bind');
+        $videoTypes = array_flip(\think\Db::name('type')->where('type_mid', 1)->column('type_id'));
         $list = [];
         foreach ($d['apilist'] as $a) {
             $url = (string)($a['api'] ?? '');
@@ -118,9 +171,99 @@ class Nnzs extends Base
             $a['collect_id'] = isset($collects[$url]) ? $collects[$url] : 0;
             $a['has_player'] = $info !== '' && isset($players[$info]);
             $a['valid'] = Resource::validApiinfo($info) && mac_is_http_url($url);
+            $a['bound_count'] = 0;
+            foreach ($bindings as $key => $target) {
+                if (strpos($key, $a['cjflag'] . '_') === 0 && isset($videoTypes[(int)$target])) { $a['bound_count']++; }
+            }
+            $a['ready'] = $a['collect_id'] && $a['bound_count'] > 0 && $a['has_player'];
             $list[] = $a;
         }
         return $this->page('resource', ['d' => $d, 'list' => $list]);
+    }
+
+    public function setup()
+    {
+        $this->needInstalled();
+        $kind = (string)input('kind', 'source');
+        $key = (string)input('key', '');
+        if (!in_array($kind, ['source', 'template'], true) || !Resource::validApiinfo($key)) {
+            return $this->error('采集设置参数无效');
+        }
+        $sources = [];
+        if ($kind === 'template') {
+            foreach ($this->storeData()['apilist'] as $api) {
+                if (Resource::validApiinfo($api['apiinfo'] ?? '') && mac_is_http_url($api['api'] ?? '')) {
+                    $sources[] = ['code' => $api['apiinfo'], 'name' => $api['name'] ?? $api['apiinfo']];
+                }
+            }
+        }
+        return $this->page('setup', ['setup_kind' => $kind, 'setup_key' => $key, 'category_sources' => $sources]);
+    }
+
+    public function setuppreview()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) { return $this->error('请使用分类向导'); }
+        try {
+            $data = CollectionSetup::preview((string)input('post.kind'), (string)input('post.key'), (string)input('post.from_code', ''));
+        } catch (\Throwable $e) { return $this->error($e->getMessage()); }
+        return $this->success('预览完成，尚未修改数据', null, $data);
+    }
+
+    public function setupapply()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) { return $this->error('请使用分类向导确认保存'); }
+        $raw = input('post.choices', '', null);
+        $choices = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($choices)) { return $this->error('分类选择格式无效'); }
+        try {
+            $result = CollectionSetup::apply((string)input('post.plan'), $choices, (string)input('post.player', 'keep'),
+                (string)input('post.player_name', ''), (string)input('post.run', 'save'));
+        } catch (\Throwable $e) { return $this->error($e->getMessage()); }
+        $result['next'] = '';
+        if ($result['source'] && in_array($result['run'], ['day', 'all'], true)) {
+            $source = $result['source'];
+            $result['next'] = url('collect/api') . '?' . http_build_query(['ac' => 'cj', 'h' => $result['run'] === 'day' ? 24 : '',
+                'type' => 2, 'mid' => 1, 'opt' => 0, 'sync_pic_opt' => 0, 'filter' => 0,
+                'cjflag' => md5($source['api']), 'cjurl' => $source['api']]);
+        }
+        unset($result['source']);
+        return $this->success('采集设置已保存', null, $result);
+    }
+
+    public function collecttask()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('添加定时采集', '添加每小时采集当天更新的任务，保留当前分类绑定和播放器设置。')) { return $r; }
+        $source = Rsync::resolve((string)input('from_code'));
+        if (!$source) { return $this->error('请先完成该资源的采集设置'); }
+        Cron::upsertCollect($source['name'], '', $source['cjurl']);
+        return $this->success('已添加每小时采集任务，可到「采集任务」管理');
+    }
+
+    /** 资源列表内的异步面板，直接返回当前任务进度，无需刷新整个页面。 */
+    public function asyncaction()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) { return $this->error('请使用异步采集面板'); }
+        $from = (string)input('post.from_code');
+        if (!Resource::validApiinfo($from) || !Rsync::resolve($from)) { return $this->error('请先选择分类并保存该资源的采集设置'); }
+        $op = (string)input('post.op');
+        try {
+            switch ($op) {
+                case 'register': $res = Store::ensureRegistered(true); break;
+                case 'start': $res = Rsync::start($from); break;
+                case 'pause':
+                case 'stop': $res = Rsync::stop($from); break;
+                case 'resume': $res = Rsync::restart($from); break;
+                case 'restart': $res = Rsync::restart($from, 0, true); break;
+                case 'status': $res = Rsync::status($from); break;
+                default: throw new \RuntimeException('未知异步采集操作');
+            }
+        } catch (\Throwable $e) { return $this->error($e->getMessage()); }
+        $task = isset($res['data']) && is_array($res['data']) ? Rsync::taskStatus($res['data']) : null;
+        return !empty($res['ok']) ? $this->success($res['msg'] ?: '操作成功', null, ['task' => $task]) : $this->error($res['msg'] ?: '操作失败');
     }
 
     public function news()
@@ -192,10 +335,9 @@ class Nnzs extends Base
     /** 在线客服：跳转商店返回的客服链接 */
     public function service()
     {
-        $d = Store::data();
-        $qq = isset($d['code']['qq']) ? (string)$d['code']['qq'] : '';
-        if ($qq !== '' && function_exists('mac_is_http_url') && mac_is_http_url($qq)) {
-            return redirect($qq);
+        $contact = Store::supportLink(Store::data());
+        if ($contact['url'] !== '') {
+            return redirect($contact['url']);
         }
         return $this->error('暂无在线客服链接，请稍后刷新数据后再试', url('nnzs/index'));
     }
@@ -386,7 +528,7 @@ class Nnzs extends Base
             $code = Rsync::codeFor($from);
             $t = $local['tasks'][$code] ?? [];
             $rows[] = [
-                'from_code' => $from, 'name' => (string)($api['name'] ?? $from), 'code' => $code,
+                'from_code' => $from, 'name' => trim((string)($api['name'] ?? '')) ?: '未命名资源',
                 'onboard' => (bool)Rsync::resolve($from, $d),
                 'remote' => $t['remote'] ?? [], 'remote_time' => $t['remote_time'] ?? 0,
                 'push' => ($t['push'] ?? []) + ['received' => 0, 'inserted' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0,
@@ -400,6 +542,8 @@ class Nnzs extends Base
         $base = ($host !== '' && strpos($host, '://') === false) ? ($scheme . '://' . $host) : $host;
         $site = rtrim($base !== '' ? $base : (string)($GLOBALS['config']['site']['site_url'] ?? ''), '/');
         return $this->page('rsync', ['rows' => $rows, 'hb' => $local['heartbeat'], 'hbtask' => Cron::heartbeatTask(),
+            'heartbeat_supported' => Cron::supportsHeartbeat(),
+            'heartbeat_url' => ($site !== '' && strpos($site, '://') !== false ? $site : '') . Cron::apiEntry() . '/auto/heartbeat',
             'reg' => $reg,
             'push_url' => ($site !== '' && strpos($site, '://') !== false ? $site : '') . Cron::apiEntry() . '/auto/rsync']);
     }
@@ -442,7 +586,9 @@ class Nnzs extends Base
                 $url = $back === 'index' ? url('nnzs/index') : url('nnzs/rsync');
                 return $res['ok'] ? $this->success($res['msg'], $url) : $this->error($res['msg']);
             case 'cron':
-                Cron::upsertHeartbeat((string)input('enable', '1') === '1');
+                if (!Cron::upsertHeartbeat((string)input('enable', '1') === '1')) {
+                    return $this->error('当前 CMS 不支持助手心跳任务，请在服务器计划任务中调用 ' . Cron::apiEntry() . '/auto/heartbeat');
+                }
                 return $this->success('已更新心跳定时任务（系统 → 定时任务）', url('nnzs/rsync'));
             default:
                 return $this->error('未知操作');
@@ -451,33 +597,16 @@ class Nnzs extends Base
         return $res['ok'] ? $this->success('助手服务端返回：' . $msg, url('nnzs/rsync')) : $this->error($msg);
     }
 
-    /** 在线升级：下载商店 code.macv10 对应升级包并校验 X-Store-SHA256，只保存不解压 */
+    /** 保留旧入口，独立插件拒绝使用整合版在线升级包。 */
     public function update()
     {
         $this->needInstalled();
-        if ($r = $this->confirmOr('下载升级包', '从助手服务端下载最新版本升级包并校验 SHA256，保存到 application/data/nnzs/upgrade/；下载后需另行点击「应用升级」。')) {
-            return $r;
-        }
-        $u = Upgrade::check(Store::data(true));
-        if (!$u['valid']) {
-            return $this->error('助手服务端未提供有效的升级版本号（code.macv10）');
-        }
-        $res = Upgrade::download($u['remote']);
-        return $res['code'] === 1 ? $this->success($res['msg'], url('nnzs/index')) : $this->error($res['msg']);
+        return $this->error('独立插件请通过插件包更新：先禁用，覆盖 addons/niuniuzs 后重新启用；不支持整合版在线升级包');
     }
 
-    /** 应用已下载的升级包（仅接受 v2 结构 + 清单逐文件校验；覆盖前备份，失败回滚） */
+    /** 已下载的整合版升级包同样不能覆盖独立插件。 */
     public function upgradeapply()
     {
-        $this->needInstalled();
-        if ($r = $this->confirmOr('应用升级包', '校验 nnzs_manifest.json 与逐文件 SHA256 后覆盖牛牛助手自身文件；原文件备份到 application/data/backup/nnzs/，失败自动回滚。', true)) {
-            return $r;
-        }
-        $u = Upgrade::check(Store::data());
-        if (!$u['valid']) {
-            return $this->error('助手服务端未提供有效的升级版本号（code.macv10）');
-        }
-        $res = Upgrade::apply($u['remote']);
-        return $res['code'] === 1 ? $this->success($res['msg'], url('nnzs/index')) : $this->error($res['msg']);
+        return $this->update();
     }
 }

@@ -1,6 +1,6 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
-    {include file="../../../application/admin/view/nnzs/nav" /}
+    {include file="$nnzs_nav" /}
     <blockquote class="layui-elem-quote">牛牛助手创建的采集任务就是系统定时任务（系统 → 定时任务），在那里可统一编辑、停用、删除。
         服务器计划任务（宝塔/crontab）每分钟访问下方「触发地址」或系统定时任务页面的测试链接即可自动采集。</blockquote>
     <div class="my-toolbar-box">
@@ -26,6 +26,6 @@
         </tbody>
     </table>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
+{include file="$nnzs_public_foot" /}
 </body>
 </html>

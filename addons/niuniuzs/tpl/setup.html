@@ -1,0 +1,30 @@
+{include file="$nnzs_public_head" /}
+<div class="page-container nnzs-box">
+    {include file="$nnzs_nav" /}
+    <style>
+    .nnzs-wizard{max-width:1120px;margin:12px auto}.nnzs-wizard .layui-card-header{font-size:18px}.nnzs-steps{display:flex;gap:12px;padding:18px 0;list-style:none}.nnzs-steps li{flex:1;padding:12px;background:#f5f6f7;color:#888;border-radius:5px}.nnzs-steps li.active{background:#e4f5ee;color:#137d61}.nnzs-steps b{margin-right:6px}.nnzs-wizard-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.nnzs-wizard-toolbar input{max-width:230px}.nnzs-wizard select{min-width:180px;max-width:100%;padding:7px;border:1px solid #ddd;border-radius:3px;background:#fff}.nnzs-wizard input[type=checkbox],.nnzs-wizard input[type=radio]{accent-color:#159c77;margin-right:8px}.nnzs-wizard-note{background:#f4faf8;padding:14px;line-height:1.8;border-left:3px solid #26ad84}.nnzs-wizard-option{display:block;border:1px solid #e5e7eb;border-radius:5px;padding:14px;margin:10px 0}.nnzs-wizard-footer{display:flex;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #eee}.nnzs-wizard-footer .nnzs-tip{margin-right:auto}.nnzs-wizard-table{max-height:420px;overflow:auto}.nnzs-wizard-error{background:#fff0ed;color:#b12c19;padding:14px;margin:12px 0}.nnzs-wizard [hidden]{display:none!important}@media(max-width:700px){.nnzs-steps{gap:4px}.nnzs-steps li{padding:8px;font-size:12px}.nnzs-wizard select{min-width:130px}}
+    </style>
+    <div class="layui-card nnzs-wizard" id="nnzs-wizard" data-kind="{$setup_kind|htmlspecialchars}" data-key="{$setup_key|htmlspecialchars}">
+        <div class="layui-card-header"><span id="nnzs-wizard-title">采集设置</span><a href="{:url('nnzs/resource')}" style="float:right;font-size:13px">返回资源推荐</a></div>
+        <div class="layui-card-body">
+            {if condition="$setup_kind eq 'template'"}
+            <div id="nnzs-category-source-field" style="margin:8px 0 12px">
+                <label for="nnzs-category-source">分类来源</label>
+                <select id="nnzs-category-source">
+                    <option value="">{if condition="$setup_key eq 'v'"}通用影视分类模板{else /}通用 X 分类模板{/if}</option>
+                    {volist name="category_sources" id="source"}<option value="{$source.code|htmlspecialchars}">{$source.name|htmlspecialchars}</option>{/volist}
+                </select>
+            </div>
+            {/if}
+            <ol class="nnzs-steps"><li data-step="1" class="active"><b>1</b>选择分类</li><li data-step="2"><b>2</b>{if condition="$setup_kind eq 'template'"}导入设置{else /}采集设置{/if}</li><li data-step="3"><b>3</b>确认保存</li><li data-step="4"><b>4</b>{if condition="$setup_kind eq 'template'"}完成导入{else /}完成 / 采集{/if}</li></ol>
+            <div id="nnzs-wizard-error" class="nnzs-wizard-error" role="alert" hidden></div>
+            <div id="nnzs-wizard-content" aria-live="polite">正在读取分类并匹配本地数据，请稍候…</div>
+            <div class="nnzs-wizard-footer"><span class="nnzs-tip" id="nnzs-wizard-count">预览不会修改数据</span><button type="button" class="layui-btn layui-btn-primary" id="nnzs-wizard-back" hidden>上一步</button><button type="button" class="layui-btn" id="nnzs-wizard-next" disabled>下一步</button></div>
+        </div>
+    </div>
+</div>
+{include file="$nnzs_public_foot" /}
+{include file="$nnzs_setup_js" /}
+{include file="$nnzs_async" /}
+</body>
+</html>

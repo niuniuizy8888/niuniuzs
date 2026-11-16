@@ -123,6 +123,14 @@ if (!function_exists('mac_safe_url')) {
     }
 }
 
+// 3023 没有此函数，沿用新版 CMS 对分类名和别名的处理。
+if (!function_exists('mac_filter_xss')) {
+    function mac_filter_xss($str)
+    {
+        return trim(htmlspecialchars(strip_tags($str), ENT_QUOTES, 'UTF-8'));
+    }
+}
+
 if (!function_exists('nnzs_csrf_token')) {
     /** 后台表单令牌：优先用 MacCMS 自带的会话级令牌（与核心 CsrfGuard 一致），旧版本无此能力时用插件自己的 */
     function nnzs_csrf_token()

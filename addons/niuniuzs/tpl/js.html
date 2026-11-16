@@ -2,6 +2,22 @@
 /* 牛牛助手：带二次确认的表单提交（危险操作），返回 JSON {code,msg,url} */
 layui.use(['form','layer'], function(){
     var form = layui.form, layer = layui.layer;
+    $(document).on('click', '.nnzs-ajax', function(e){
+        e.preventDefault();
+        var button = $(this), href = button.attr('data-href');
+        var go = function(){
+            if (button.data('busy')) { return; }
+            button.data('busy', true);
+            $.post(href, {__token__: {:json_encode(nnzs_csrf_token())}}, function(res){
+                layer.msg(res.msg || '完成', {time: 1500}, function(){
+                    if (res.code == 1) { location.reload(); }
+                });
+            }, 'json').fail(function(){ layer.msg('请求失败'); })
+                .always(function(){ button.data('busy', false); });
+        };
+        var tip = button.attr('confirm');
+        if (tip) { layer.confirm(tip, {title: false, closeBtn: 0}, function(i){ layer.close(i); go(); }); } else { go(); }
+    });
     form.on('submit(nnzsSubmit)', function(data){
         var f = $(data.form), tip = f.attr('data-confirm');
         var go = function(){

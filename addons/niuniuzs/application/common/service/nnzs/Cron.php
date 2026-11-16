@@ -47,6 +47,9 @@ class Cron
     /** 异步采集心跳任务（每小时一次，走系统定时任务；Timming::nnzs 执行） */
     public static function upsertHeartbeat($enable = true)
     {
+        if (!self::supportsHeartbeat()) {
+            return false;
+        }
         $list = ConfigFile::read('timming');
         $old = isset($list[self::HEARTBEAT_NAME]) && is_array($list[self::HEARTBEAT_NAME]) ? $list[self::HEARTBEAT_NAME] : [];
         $list[self::HEARTBEAT_NAME] = [
@@ -56,6 +59,11 @@ class Cron
         ] + (isset($old['runtime']) ? ['runtime' => $old['runtime']] : []);
         ConfigFile::write('timming', $list);
         return true;
+    }
+
+    public static function supportsHeartbeat()
+    {
+        return method_exists('app\\api\\controller\\Timming', 'nnzs');
     }
 
     public static function heartbeatTask()

@@ -1,8 +1,8 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
-    {include file="../../../application/admin/view/nnzs/nav" /}
+    {include file="$nnzs_nav" /}
     <form class="layui-form" method="post" action="{:url('nnzs/config')}">
-        <input type="hidden" name="__token__" value="{:mac_csrf_token()}">
+        <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
         <div class="layui-form-item">
             <label class="layui-form-label">服务端地址</label>
             <div class="layui-input-block"><input type="text" name="api_url" value="{$conf.api_url|htmlspecialchars}" class="layui-input" placeholder="https://api.niuniucms.cc"></div>
@@ -29,13 +29,12 @@
                 <tr><td>运行口令</td><td>{if condition="$key_mask neq ''"}{$key_mask|htmlspecialchars}{else}<span style="color:#FF5722">未初始化，接口全部拒绝</span>{/if}
                     {if condition="$env_key"}<span class="layui-badge layui-bg-orange">来自环境变量 NNZS_AUTH_KEY</span>{/if}</td></tr>
                 <tr><td>连通测试</td><td><code>{$api_entry}/auto/test?token=口令</code></td></tr>
-                <tr><td>批量替换</td><td><code>GET/POST {$api_entry}/auto/replace</code> token / types=img|play / old / new</td></tr>
                 <tr><td>触发采集</td><td><code>GET/POST {$api_entry}/auto/update</code> token</td></tr>
             </table>
             <p class="nnzs-tip">口令也可放在参数 key 或请求头 X-Nnzs-Token。完整口令保存在 application/extra/maccms.php 的 nnzs.auth_key。</p>
         </div>
     </fieldset>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
+{include file="$nnzs_public_foot" /}
 </body>
 </html>

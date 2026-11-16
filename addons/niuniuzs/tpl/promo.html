@@ -1,6 +1,6 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
-    {include file="../../../application/admin/view/nnzs/nav" /}
+    {include file="$nnzs_nav" /}
     <p class="nnzs-tip">以下内容来自商店，仅以外链形式展示（不嵌入第三方页面）。</p>
     <div class="layui-row layui-col-space10">
         {volist name="d.imgadlist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
@@ -16,6 +16,6 @@
         {/if}{/volist}
     </div>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
+{include file="$nnzs_public_foot" /}
 </body>
 </html>

@@ -16,7 +16,7 @@ class TypeImporter
         return [
             'type_mid' => (int)$mid,
             'type_status' => 1,
-            'type_sort' => '',
+            'type_sort' => 0,
             'type_en' => '',
             'type_tpl' => 'type.html',
             'type_tpl_list' => 'show.html',

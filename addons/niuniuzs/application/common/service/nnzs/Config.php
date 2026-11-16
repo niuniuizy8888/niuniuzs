@@ -1,6 +1,8 @@
 <?php
 namespace app\common\service\nnzs;
 
+require_once __DIR__ . '/functions.php';
+
 /**
  * 牛牛助手配置。
  *
@@ -72,7 +74,7 @@ class Config
     /**
      * 已有站点的一次性迁移（schema 2）：
      *   - siteid 旧算法为 md5(管理员密码 . 域名)，改为随机值（只在本地替换，不重新向商店登记）；
-     *   - 旧插件写入快捷菜单的「牛牛助手,auto/index」等条目删除（已改为左侧一级菜单，紧跟「首页」）。
+     *   - 清理旧 auto 路由快捷菜单；保留当前 nnzs 路由，入口由插件启停维护。
      */
     private static function upgradeSchema(array $conf)
     {
@@ -92,13 +94,13 @@ class Config
         return $conf;
     }
 
-    /** 删除快捷菜单里指向旧插件 / 牛牛助手的条目（extra/quickmenu.php 与 data/config/quickmenu.txt） */
+    /** 清理旧插件快捷菜单，保留当前 nnzs 路由及其他自定义菜单。 */
     public static function cleanQuickmenu()
     {
         $hit = function ($line) {
             $parts = explode(',', trim((string)$line), 2);
             $url = strtolower(trim($parts[1] ?? ''));
-            return preg_match('#^(admin/)?(auto|nnzs)/#', $url) || strpos($url, 'niuniuzs/') !== false;
+            return preg_match('#^(admin/)?auto/#', $url) || preg_match('#^/?niuniuzs/#', $url);
         };
         $q = ConfigFile::read('quickmenu');
         if ($q) {

@@ -19,7 +19,7 @@ use think\Db;
  *   {code, from_code, page, pagecount, total, list:[资源站 ?ac=videolist 原始条目]}
  *   成功 200 {code:1,msg,data:{inserted,updated,skipped,failed,...}}；鉴权/校验错误为 4xx + code 0
  *   或事件 {code, from_code, event:"done"|"error"|"stopped", msg} → 记录状态，返回 code 1
- *   写库走 MacCMS 采集模型 vod_data（与普通采集同一套入库/更新/过滤/分类绑定规则），按名称去重，重复推送幂等。
+ *   写库走 MacCMS 采集模型 vod_data（与普通采集同一套入库/更新/过滤/分类绑定规则），按站点采集配置判重。
  */
 class Rsync
 {
@@ -205,8 +205,9 @@ class Rsync
                     continue;
                 }
                 $c = isset($row['code']) && is_scalar($row['code']) ? (string)$row['code'] : '';
-                if ($c === '' && isset($row['from_code']) && is_scalar($row['from_code'])) {
-                    $c = self::codeFor((string)$row['from_code']);
+                $from = $row['from_code'] ?? ($row['From_code'] ?? '');
+                if ($c === '' && is_scalar($from) && (string)$from !== '') {
+                    $c = self::codeFor((string)$from);
                 }
                 if ($c !== '') {
                     $map[$c] = self::pickStatus($row);
@@ -248,7 +249,22 @@ class Rsync
                 $out[$k] = mb_substr((string)$row[$k], 0, 300);
             }
         }
-        return $out;
+        return self::taskStatus($out + $row) + $out;
+    }
+
+    public static function taskStatus(array $row)
+    {
+        $scalar = function ($key, $default = '') use ($row) {
+            return isset($row[$key]) && is_scalar($row[$key]) ? (string)$row[$key] : $default;
+        };
+        $status = $scalar('status', $scalar('state', $scalar('msg', 'unknown')));
+        $labels = ['pending' => '等待执行', 'running' => '采集中', 'done' => '已完成', 'stopped' => '已暂停',
+            'error' => '采集异常', 'timeout' => '超时'];
+        $progress = max(0, (int)$scalar('progress', $scalar('page', '0')));
+        $total = max(0, (int)$scalar('total', $scalar('count', '0')));
+        return ['status' => $status, 'label' => $labels[$status] ?? $status, 'progress' => $progress, 'total' => $total,
+            'remaining' => max(0, $total - $progress), 'fail' => max(0, (int)$scalar('fail', '0')),
+            'last_error' => mb_substr($scalar('last_error'), 0, 300)];
     }
 
     private static function remember($code, array $res, array $extra)
@@ -354,8 +370,8 @@ class Rsync
         $param = [
             'ac' => 'cj', 'cjflag' => $res['cjflag'], 'cjurl' => $res['cjurl'], 'page' => $page,
             'opt' => (int)$c['collect_opt'], 'filter' => (int)$c['collect_filter'],
-            'filter_from' => (string)$c['collect_filter_from'], 'filter_year' => (string)$c['collect_filter_year'],
-            'sync_pic_opt' => (int)$c['collect_sync_pic_opt'],
+            'filter_from' => (string)$c['collect_filter_from'], 'filter_year' => (string)($c['collect_filter_year'] ?? ''),
+            'sync_pic_opt' => (int)($c['collect_sync_pic_opt'] ?? 0),
         ];
         $bind = ConfigFile::read('bind');
         $model = model('Collect');

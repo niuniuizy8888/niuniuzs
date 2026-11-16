@@ -22,7 +22,9 @@ class ConfigFile
 
     public static function write($name, array $arr)
     {
-        mac_arr2file(self::path($name), $arr);
+        if (mac_arr2file(self::path($name), $arr) === false) {
+            throw new \RuntimeException('无法保存配置：' . $name);
+        }
         \think\Config::set($name, $arr);
         return true;
     }

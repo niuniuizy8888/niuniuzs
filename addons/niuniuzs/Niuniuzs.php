@@ -14,7 +14,7 @@ use think\Addons;
  *     api/controller/Auto.php、common/service/nnzs/*、data/nnzs/theme/*），框架的冲突检测保证不覆盖已有文件；
  *   - 后台一级菜单「牛牛助手」（紧跟「首页」）通过 view_filter 钩子在渲染后台首页时注入，
  *     不改 application/admin/common/auth.php；
- *   - 配置保存在 addons/niuniuzs/data/config.php，卸载即删除。
+ *   - 配置保存在 application/extra/maccms.php 的 nnzs 段，卸载时清除该段。
  */
 class Niuniuzs extends Addons
 {
@@ -22,9 +22,7 @@ class Niuniuzs extends Addons
     const MENU = [
         'index'    => '牛牛助手',
         'resource' => '资源推荐',
-        'news'     => '资讯采集',
         'poster'   => '影视海报',
-        'replace'  => '批量替换',
         'crons'    => '采集任务',
         'rsync'    => '异步采集',
         'config'   => '助手设置',
@@ -44,6 +42,7 @@ class Niuniuzs extends Addons
         if (!is_dir($dir)) {
             @mkdir($dir, 0755, true);
         }
+        $this->syncQuickmenu(true);
         \think\Cache::rm('__menu__');
         return true;
     }
@@ -51,6 +50,7 @@ class Niuniuzs extends Addons
     public function disable()
     {
         // 框架会删除复制到 application/ 的文件；配置与异步采集状态保留，重新启用后继续可用
+        $this->syncQuickmenu(false);
         \think\Cache::rm('__menu__');
         return true;
     }
@@ -62,6 +62,18 @@ class Niuniuzs extends Addons
      */
     public function uninstall()
     {
+        $this->syncQuickmenu(false);
+        $configFile = APP_PATH . 'extra/maccms.php';
+        $config = is_file($configFile) ? include $configFile : [];
+        if (is_array($config) && isset($config['nnzs'])) {
+            unset($config['nnzs']);
+            if (mac_arr2file($configFile, $config) === false) {
+                throw new \RuntimeException('无法清除牛牛助手配置，请检查 application/extra/maccms.php 写权限');
+            }
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($configFile, true);
+            }
+        }
         $root = ROOT_PATH;
         $src = ADDON_PATH . 'niuniuzs' . DS . 'application' . DS;
         $dirs = [];
@@ -105,6 +117,47 @@ class Niuniuzs extends Addons
         return true;
     }
 
+    /** 保留 CMS 自定义菜单，仅维护助手入口；禁用时运行服务文件已被框架删除。 */
+    private function syncQuickmenu($enabled)
+    {
+        $lock = @fopen(RUNTIME_PATH . 'nnzs_quickmenu.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX)) {
+            if ($lock) { fclose($lock); }
+            throw new \RuntimeException('无法锁定自定义菜单配置，请检查运行目录权限');
+        }
+        try {
+            $file = APP_PATH . 'extra/quickmenu.php';
+            if (function_exists('opcache_invalidate')) { @opcache_invalidate($file, true); }
+            $current = is_file($file) ? include $file : [];
+            if (!is_array($current)) { throw new \RuntimeException('自定义菜单配置无效，已停止修改'); }
+            if (!$current && is_file(APP_PATH . 'data/config/quickmenu.txt')) {
+                $text = file_get_contents(APP_PATH . 'data/config/quickmenu.txt');
+                if ($text === false) { throw new \RuntimeException('无法读取自定义菜单配置'); }
+                $current = preg_split('/\r\n|\r|\n/', $text);
+            }
+            $next = []; $found = false;
+            foreach ($current as $line) {
+                $parts = is_string($line) ? explode(',', trim($line), 2) : [];
+                $owned = preg_match('#^(?:admin/)?nnzs/index(?:\.html)?/?$#i', trim($parts[1] ?? ''));
+                if ($owned) {
+                    if (!$enabled || $found) { continue; }
+                    $found = true;
+                }
+                $next[] = $line;
+            }
+            if ($enabled && !$found) { $next[] = '牛牛助手,nnzs/index'; }
+            // 非空数组表示用户选择了空菜单，避免官方后台回退到旧 txt 后入口再次出现。
+            if (!$next) { $next = ['']; }
+            if ($next !== array_values($current)) {
+                if (mac_arr2file($file, $next) === false) { throw new \RuntimeException('无法保存自定义菜单配置'); }
+                if (function_exists('opcache_invalidate')) { @opcache_invalidate($file, true); }
+                \think\Config::set('quickmenu', $next);
+            }
+        } finally {
+            flock($lock, LOCK_UN); fclose($lock);
+        }
+    }
+
     private static function rmdir($dir)
     {
         if (!is_dir($dir)) {
@@ -146,7 +199,7 @@ class Niuniuzs extends Addons
             return;
         }
         $info = get_addon_info('niuniuzs');
-        if (empty($info['state']) || !self::allowed() || !is_file(APP_PATH . 'admin' . DS . 'controller' . DS . 'Nnzs.php')) {
+        if (empty($info['state']) || !is_file(APP_PATH . 'admin' . DS . 'controller' . DS . 'Nnzs.php')) {
             return;
         }
         $view = \think\View::instance();
@@ -156,25 +209,41 @@ class Niuniuzs extends Addons
         if (!is_array($menus) || empty($menus)) {
             return;
         }
-        foreach ($menus as $m) {
-            if (is_array($m) && ($m['name'] ?? '') === '牛牛助手') {
-                return;   // 已有（整合版）
+        $allowed = self::allowed();
+        if (!$allowed) {
+            // 官方自定义菜单不做逐项权限筛选，助手入口沿用插件自身的访问权限。
+            $changed = false;
+            $entry = (string)url('admin/nnzs/index');
+            foreach ($menus as &$menu) {
+                foreach (($menu['sub'] ?? []) as $key => $sub) {
+                    if (($sub['url'] ?? '') === $entry) { unset($menu['sub'][$key]); $changed = true; }
+                }
             }
+            unset($menu);
+            if (!$changed) { return; }
         }
-        $sub = [];
-        $i = 0;
-        foreach (self::MENU as $act => $name) {
-            $sub['99' . (++$i)] = ['show' => 1, 'name' => $name, 'controller' => 'nnzs', 'action' => $act,
-                'url' => url('admin/nnzs/' . $act), 'icon' => ''];
-        }
-        $item = ['name' => '牛牛助手', 'icon' => 'xe62e', 'sub' => $sub];
-        $new = [];
-        $done = false;
-        foreach ($menus as $k => $m) {
-            $new[$k] = $m;
-            if (!$done) {
-                $new['99'] = $item;   // 第一个一级菜单（首页）之后
-                $done = true;
+        $new = $menus;
+        if ($allowed) {
+            foreach ($menus as $m) {
+                if (is_array($m) && ($m['name'] ?? '') === '牛牛助手') {
+                    return;   // 已有（整合版）
+                }
+            }
+            $sub = [];
+            $i = 0;
+            foreach (self::MENU as $act => $name) {
+                $sub['99' . (++$i)] = ['show' => 1, 'name' => $name, 'controller' => 'nnzs', 'action' => $act,
+                    'url' => url('admin/nnzs/' . $act), 'icon' => ''];
+            }
+            $item = ['name' => '牛牛助手', 'icon' => 'xe62e', 'sub' => $sub];
+            $new = [];
+            $done = false;
+            foreach ($menus as $k => $m) {
+                $new[$k] = $m;
+                if (!$done) {
+                    $new['99'] = $item;   // 第一个一级菜单（首页）之后
+                    $done = true;
+                }
             }
         }
         // 用同一个后台首页模板重新渲染

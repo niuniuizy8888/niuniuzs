@@ -15,8 +15,9 @@ class Resource
     }
 
     /** 新增采集接口（同 URL 已存在则跳过）。$mid 1=视频 2=文章 */
-    public static function addCollect($name, $url, $mid = 1)
+    public static function addCollect($name, $url, $mid = 1, &$created = null)
     {
+        $created = false;
         $exists = Db::name('collect')->where('collect_url', (string)$url)->find();
         if (!empty($exists)) {
             return (int)$exists['collect_id'];
@@ -30,17 +31,16 @@ class Resource
             'collect_opt' => 0,
             'collect_filter' => 0,
             'collect_filter_from' => '',
-            'collect_filter_year' => '',
-            'collect_sync_pic_opt' => 0,
         ]);
         if (!is_array($res) || (int)$res['code'] !== 1) {
             throw new \RuntimeException('保存采集接口失败：' . (is_array($res) ? $res['msg'] : ''));
         }
+        $created = true;
         return (int)Db::name('collect')->where('collect_url', (string)$url)->value('collect_id');
     }
 
     /** 写入播放器：extra/vodplayer.php 一项 + static/player/<apiinfo>.js */
-    public static function addPlayer($apiinfo, $name, $playurl)
+    public static function addPlayer($apiinfo, $name, $playurl, $strict = false)
     {
         $apiinfo = is_scalar($apiinfo) ? strtolower(trim((string)$apiinfo)) : '';
         if (!self::validApiinfo($apiinfo)) {
@@ -73,7 +73,69 @@ class Resource
             Log::error('写播放器脚本失败: static/player/' . $apiinfo . '.js');
             return false;
         }
+        self::refreshPlayerConfig($strict);
         return true;
+    }
+
+    /** 官方前台读取 JS 快照，新增播放器后立即同步，避免等手动清缓存才能播放。 */
+    private static function refreshPlayerConfig($strict = false)
+    {
+        $file = ROOT_PATH . 'static/js/playerconfig.js';
+        $source = is_file($file) ? $file : $file . '.bak';
+        $content = @file_get_contents($source);
+        if (!is_string($content) || strpos($content, '//缓存开始') === false || strpos($content, '//缓存结束') === false) {
+            if ($strict) { throw new \RuntimeException('前台播放器配置文件不可用'); }
+            return;
+        }
+        $js = [];
+        foreach (['vodplayer' => 'player_list', 'voddowner' => 'downer_list', 'vodserver' => 'server_list'] as $name => $target) {
+            $list = [];
+            foreach (ConfigFile::read($name) as $key => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $fields = $name === 'vodserver' ? ['show', 'des'] : ['show', 'des', 'ps', 'parse'];
+                foreach ($fields as $field) {
+                    $list[$key][$field] = (string)($row[$field] ?? '');
+                }
+            }
+            $js[] = 'MacPlayerConfig.' . $target . '=' . json_encode($list);
+        }
+        $start = strpos($content, '//缓存开始') + strlen('//缓存开始');
+        $end = strpos($content, '//缓存结束', $start);
+        if ($end === false) {
+            return;
+        }
+        $content = substr($content, 0, $start) . "\r\n" . implode(';', $js) . ";\r\n" . substr($content, $end);
+        if (@file_put_contents($file, $content, LOCK_EX) === false) {
+            Log::error('刷新播放器配置快照失败: static/js/playerconfig.js');
+            if ($strict) { throw new \RuntimeException('无法保存前台播放器配置'); }
+        }
+    }
+
+    public static function configurePlayer($code, $name, $mode, $parse)
+    {
+        if (!self::validApiinfo($code)) {
+            throw new \RuntimeException('播放器标识无效');
+        }
+        if ($mode === 'official') {
+            if (!mac_is_http_url($parse) || !self::addPlayer($code, $name, $parse, true)) {
+                throw new \RuntimeException('无法保存官方播放器');
+            }
+            return;
+        }
+        $list = ConfigFile::read('vodplayer');
+        if (!isset($list[$code])) {
+            $native = ROOT_PATH . 'static/player/dplayer.js';
+            if (!is_file($native) || !@copy($native, ROOT_PATH . 'static/player/' . $code . '.js')) {
+                throw new \RuntimeException('站内 DPlayer 不可用，请选择官方播放器或先配置播放器');
+            }
+            $list[$code] = ['status' => '1', 'from' => $code, 'target' => '_self', 'ps' => '0',
+                'parse' => '', 'sort' => '1000', 'tip' => '无需安装任何插件'];
+        }
+        $list[$code]['show'] = $list[$code]['des'] = $name;
+        ConfigFile::write('vodplayer', $list);
+        self::refreshPlayerConfig(true);
     }
 
     /**
@@ -150,7 +212,7 @@ class Resource
     }
 
     /**
-     * 拉取资源站 ac=list 分类，按名称绑定到本站已有分类（不新建）。
+     * 拉取资源站视频分类，按名称绑定到本站已有分类（不新建）。
      * @return int 绑定条数
      */
     public static function bindFromCollectApi($cjurl, $cjflag)
@@ -158,22 +220,76 @@ class Resource
         if (!mac_is_http_url($cjurl) || !preg_match('/^[a-f0-9]{32}$/', (string)$cjflag)) {
             return 0;
         }
+        return self::bind(self::sourceTypes($cjurl), $cjflag);
+    }
+
+    /** 预览源站分类，只读取，不创建采集接口或绑定。 */
+    public static function sourceTypes($cjurl, &$hierarchical = false)
+    {
+        $hierarchical = false;
+        $parts = parse_url((string)$cjurl);
+        if (!mac_is_http_url($cjurl) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || in_array(strtolower($parts['host']), ['127.0.0.1', 'localhost'], true)) {
+            return [];
+        }
         try {
-            $list_param = [
-                'cjurl' => (string)$cjurl, 'cjflag' => (string)$cjflag, 'cjtype' => '', 'type' => '2',
-                'mid' => '1', 'ac' => 'list', 't' => '', 'h' => '', 'ids' => '', 'wd' => '',
-                'page' => '1', 'param' => '', 'filter' => '0', 'filter_from' => '', 'opt' => '0',
-                'sync_pic_opt' => '0', 'show' => 0,
-            ];
-            $res = model('Collect')->vod($list_param);
-            if (!is_array($res) || intval($res['code'] ?? 0) > 1) {
-                return 0;
+            $origin = $parts['scheme'] . '://' . $parts['host'];
+            if (isset($parts['port'])) {
+                $origin .= ':' . $parts['port'];
             }
-            $types = (isset($res['type']) && is_array($res['type'])) ? $res['type'] : [];
-            return self::bind($types, $cjflag);
+            $response = Http::send($origin . '/api.php/fapi/type/', null, 8000);
+            if ($response['ok'] && $response['status'] === 200) {
+                $tree = json_decode(trim($response['body'], "\xEF\xBB\xBF \r\n\t"), true);
+                if (isset($tree['class']) && is_array($tree['class']) && array_column($tree['class'], 'type_pid')) {
+                    $hierarchical = true;
+                    return self::videoTree($tree['class']);
+                }
+            }
+            // 没有独立分类接口的资源站仍使用原采集地址，包括线路路径及查询参数。
+            $cjurl = explode('#', $cjurl, 2)[0];
+            $url = $cjurl . (strpos($cjurl, '?') === false ? '?' : '&') . 'ac=list';
+            $body = mac_curl_get($url, [], '', false);
+            $data = is_string($body) ? json_decode(trim($body, "\xEF\xBB\xBF \r\n\t"), true) : null;
+            return array_values(array_filter((array)($data['class'] ?? []), function ($row) {
+                return is_array($row) && (!isset($row['type_mid']) || (string)$row['type_mid'] === '1');
+            }));
         } catch (\Throwable $e) {
             Log::info('按采集接口补绑分类失败: ' . $e->getMessage());
-            return 0;
+            return [];
         }
+    }
+
+    /** 按父类在前的顺序返回视频分类；不把断链或循环的分类当作顶级分类。 */
+    private static function videoTree(array $items)
+    {
+        $children = $ids = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || (isset($item['type_mid']) && (string)$item['type_mid'] !== '1')) {
+                continue;
+            }
+            $id = $item['type_id'] ?? null;
+            $parent = $item['type_pid'] ?? null;
+            $name = $item['type_name'] ?? null;
+            if ((!is_string($id) && !is_int($id)) || !preg_match('/^[1-9][0-9]{0,9}$/D', (string)$id)
+                || (!is_string($parent) && !is_int($parent)) || !preg_match('/^(0|[1-9][0-9]{0,9})$/D', (string)$parent)
+                || !is_string($name) || trim($name) === '' || isset($ids[$id]) || count($ids) >= 1000) {
+                throw new \UnexpectedValueException('源站视频分类数据无效');
+            }
+            $ids[$id] = true;
+            $children[$parent][] = ['type_id' => (string)$id, 'type_pid' => (string)$parent, 'type_name' => trim($name)];
+        }
+        $rows = [];
+        $pending = array_reverse($children[0] ?? []);
+        while ($pending) {
+            $row = array_pop($pending);
+            $rows[] = $row;
+            foreach (array_reverse($children[$row['type_id']] ?? []) as $child) {
+                $pending[] = $child;
+            }
+        }
+        if (count($rows) !== count($ids)) {
+            throw new \UnexpectedValueException('源站视频分类缺少父类或存在循环');
+        }
+        return $rows;
     }
 }

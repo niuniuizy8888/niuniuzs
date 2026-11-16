@@ -1,12 +1,12 @@
-{include file="../../../application/admin/view/public/head" /}
+{include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
-    {include file="../../../application/admin/view/nnzs/nav" /}
+    {include file="$nnzs_nav" /}
     <div class="layui-card nnzs-danger">
         <div class="layui-card-header">自动海报（按豆瓣 ID 匹配本站影片）</div>
         <div class="layui-card-body">
             <p class="nnzs-tip">会覆盖匹配影片的轮播图（vod_pic_slide）并设置推荐等级（vod_level）；执行前自动备份原值。此操作需要「海报批量改库」权限。</p>
             <form class="layui-form" method="post" action="{:url('nnzs/posterapply')}" data-confirm="将覆盖匹配影片的轮播图与推荐等级（执行前自动备份），确定？" data-reload="no" style="margin-top:10px">
-                <input type="hidden" name="__token__" value="{:mac_csrf_token()}">
+                <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
                 <div class="layui-form-item">
                     <label class="layui-form-label">海报类别</label>
                     <div class="layui-input-block">
@@ -31,7 +31,6 @@
         </div>
     </div>
 </div>
-{include file="../../../application/admin/view/public/foot" /}
-{include file="../../../application/admin/view/nnzs/js" /}
+{include file="$nnzs_public_foot" /}
 </body>
 </html>
