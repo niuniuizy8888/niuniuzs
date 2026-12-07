@@ -2,14 +2,38 @@
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
     <style>
-    .nnzs-wizard{max-width:1120px;margin:12px auto}.nnzs-wizard .layui-card-header{font-size:18px}.nnzs-steps{display:flex;gap:12px;padding:18px 0;list-style:none}.nnzs-steps li{flex:1;padding:12px;background:#f5f6f7;color:#888;border-radius:5px}.nnzs-steps li.active{background:#e4f5ee;color:#137d61}.nnzs-steps b{margin-right:6px}.nnzs-wizard-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.nnzs-wizard-toolbar input{max-width:230px}.nnzs-wizard select{min-width:180px;max-width:100%;padding:7px;border:1px solid #ddd;border-radius:3px;background:#fff}.nnzs-wizard input[type=checkbox],.nnzs-wizard input[type=radio]{accent-color:#159c77;margin-right:8px}.nnzs-wizard-note{background:#f4faf8;padding:14px;line-height:1.8;border-left:3px solid #26ad84}.nnzs-wizard-option{display:block;border:1px solid #e5e7eb;border-radius:5px;padding:14px;margin:10px 0}.nnzs-wizard-footer{display:flex;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid #eee}.nnzs-wizard-footer .nnzs-tip{margin-right:auto}.nnzs-wizard-table{max-height:420px;overflow:auto}.nnzs-wizard-error{background:#fff0ed;color:#b12c19;padding:14px;margin:12px 0}.nnzs-wizard [hidden]{display:none!important}@media(max-width:700px){.nnzs-steps{gap:4px}.nnzs-steps li{padding:8px;font-size:12px}.nnzs-wizard select{min-width:130px}}
+    .nnzs-wizard{max-width:1120px;margin:8px auto 20px}
+    .nnzs-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:6px 0 16px;margin:0;list-style:none}
+    .nnzs-steps li{display:flex;align-items:center;gap:9px;padding:10px 14px;background:var(--nnzs-card-bg);border:1px solid var(--nnzs-border);color:var(--nnzs-text-muted);border-radius:8px;font-weight:600;font-size:.8125rem;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+    .nnzs-steps li b{width:22px;height:22px;border-radius:99px;background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border-strong);color:var(--nnzs-text-muted);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+    .nnzs-steps li.is-done{background:var(--nnzs-hover-bg);border-color:#96CEBA;color:var(--nnzs-accent-hover)}
+    .nnzs-steps li.is-done b{background:var(--nnzs-accent-soft);border-color:var(--nnzs-accent);color:var(--nnzs-accent-hover)}
+    .nnzs-steps li.active{background:linear-gradient(135deg var(--in-oklab),#E8F5EF,var(--nnzs-hover-bg));border-color:var(--nnzs-accent);color:var(--nnzs-accent-hover);font-weight:700;box-shadow:0 3px 10px -4px rgba(22,115,91,.28)}
+    .nnzs-steps li.active b{background:var(--nnzs-accent);border-color:var(--nnzs-accent);color:#fff}
+    .nnzs-wizard-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+    .nnzs-wizard-toolbar input{max-width:240px}
+    .nnzs-wizard select{min-width:180px;max-width:100%;padding:7px 10px;border:1px solid var(--nnzs-border-strong);border-radius:7px;background:var(--nnzs-input-bg);color:var(--nnzs-text)}
+    .nnzs-wizard input[type=checkbox],.nnzs-wizard input[type=radio]{accent-color:var(--nnzs-accent);margin-right:8px}
+    .nnzs-wizard-note{background:linear-gradient(180deg var(--in-oklab),#E9F4EF,var(--nnzs-hover-bg));padding:13px 16px;line-height:1.75;border:1px solid var(--nnzs-border);border-left:4px solid var(--nnzs-accent);border-radius:8px;color:var(--nnzs-text)}
+    .nnzs-wizard-option{display:block;border:1px solid var(--nnzs-border);background:var(--nnzs-card-bg);color:var(--nnzs-text);border-radius:8px;padding:13px 15px;margin:10px 0;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+    .nnzs-wizard-option:hover{background:var(--nnzs-hover-bg);border-color:var(--nnzs-accent);box-shadow:var(--nnzs-shadow)}
+    .nnzs-wizard-footer{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--nnzs-border)}
+    .nnzs-wizard-footer .nnzs-tip{margin-right:auto}
+    .nnzs-wizard-table{max-height:420px;overflow:auto;border:1px solid var(--nnzs-border);border-radius:8px;background:var(--nnzs-card-bg)}
+    .nnzs-wizard-table .layui-table{margin:0;border:0}
+    .nnzs-wizard-error{background:var(--nnzs-danger-bg);border:1px solid var(--nnzs-danger-bd);color:var(--nnzs-danger);padding:12px 14px;margin:12px 0;border-radius:8px;font-weight:600}
+    .nnzs-wizard [hidden]{display:none!important}
+    @media(max-width:700px){.nnzs-steps{grid-template-columns:repeat(2,1fr);gap:6px}.nnzs-steps li{padding:8px 10px}.nnzs-wizard select{min-width:130px}}
     </style>
     <div class="layui-card nnzs-wizard" id="nnzs-wizard" data-kind="{$setup_kind|htmlspecialchars}" data-key="{$setup_key|htmlspecialchars}">
-        <div class="layui-card-header"><span id="nnzs-wizard-title">采集设置</span><a href="{:url('nnzs/resource')}" style="float:right;font-size:13px">返回资源推荐</a></div>
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span><span id="nnzs-wizard-title">采集设置</span></span>
+            <a class="layui-btn layui-btn-xs layui-btn-primary" href="{:nnzs_url('nnzs/resource')}">返回资源推荐</a>
+        </div>
         <div class="layui-card-body">
             {if condition="$setup_kind eq 'template'"}
-            <div id="nnzs-category-source-field" style="margin:8px 0 12px">
-                <label for="nnzs-category-source">分类来源</label>
+            <div id="nnzs-category-source-field" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 14px">
+                <label for="nnzs-category-source" style="font-weight:700">分类来源</label>
                 <select id="nnzs-category-source">
                     <option value="">{if condition="$setup_key eq 'v'"}通用影视分类模板{else /}通用 X 分类模板{/if}</option>
                     {volist name="category_sources" id="source"}<option value="{$source.code|htmlspecialchars}">{$source.name|htmlspecialchars}</option>{/volist}

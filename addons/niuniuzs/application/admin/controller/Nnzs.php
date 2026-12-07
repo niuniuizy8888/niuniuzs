@@ -8,6 +8,7 @@ use app\common\service\nnzs\ConfigFile;
 use app\common\service\nnzs\CollectionSetup;
 use app\common\service\nnzs\Cron;
 use app\common\service\nnzs\Group;
+use app\common\service\nnzs\Health;
 use app\common\service\nnzs\Installer;
 use app\common\service\nnzs\Log;
 use app\common\service\nnzs\Poster;
@@ -99,6 +100,7 @@ class Nnzs extends Base
         $this->assign([
             'nnzs_public_head' => $adminView . 'public' . DS . 'head.html',
             'nnzs_public_foot' => $adminView . 'public' . DS . 'foot.html',
+            'nnzs_style' => $templates . 'style.html',
             'nnzs_nav' => $templates . 'nav.html',
             'nnzs_ad_template' => $templates . 'ad.html',
             'nnzs_js' => $templates . 'js.html',
@@ -148,10 +150,15 @@ class Nnzs extends Base
             'cron'    => count(array_filter(Cron::managed($d), function ($v) { return $v['managed']; })),
             'backup'  => count(Backup::lists(1000)),
         ];
+        $upgrade = Upgrade::check($d);
         return $this->page('index', [
             'd' => $d, 'stat' => $stat, 'conf' => Config::all(),
             'reg' => Store::registrationStatus(),
-            'upgrade' => Upgrade::check($d) + ['downloaded' => (bool)Upgrade::downloaded(Upgrade::check($d)['remote'])],
+            'inrule' => Health::vodInruleStatus(),
+            'upgrade' => $upgrade,
+            'upgrade_log_html' => Store::richHtml($upgrade['newlog']),
+            'upgrade_history' => Upgrade::history(5),
+            'replist_count' => count($d['replist']),
         ]);
     }
 
@@ -178,7 +185,7 @@ class Nnzs extends Base
             $a['ready'] = $a['collect_id'] && $a['bound_count'] > 0 && $a['has_player'];
             $list[] = $a;
         }
-        return $this->page('resource', ['d' => $d, 'list' => $list]);
+        return $this->page('resource', ['d' => $d, 'list' => $list, 'inrule' => Health::vodInruleStatus()]);
     }
 
     public function setup()
@@ -286,14 +293,135 @@ class Nnzs extends Base
                 $modes[] = ['mode' => (string)$k, 'label' => $labels[(string)$k] ?? (string)$k, 'count' => count($items), 'match' => Poster::matchCount($k, $d)];
             }
         }
-        return $this->page('poster', ['modes' => $modes]);
+        $firstMode = $modes ? $modes[0]['mode'] : 'tophb';
+        return $this->page('poster', [
+            'modes'     => $modes,
+            'previews'  => $modes ? Poster::preview($firstMode, $d, 12) : [],
+            'backups'   => Poster::backups(15),
+            'auth_key'  => Config::authKey(),
+            'site_base' => $this->siteBaseUrl(),
+            'api_entry' => Cron::apiEntry(),
+        ]);
+    }
+
+    /** 预览指定海报类别将命中的本站影片 */
+    public function posterpreview()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) {
+            return $this->error('请通过海报页面预览');
+        }
+        $mode = (string)input('post.mode', 'tophb');
+        $d = $this->storeData();
+        return $this->success('ok', null, [
+            'mode'  => $mode,
+            'match' => Poster::matchCount($mode, $d),
+            'items' => Poster::preview($mode, $d, 12),
+        ]);
+    }
+
+    /** 一键回滚海报更新备份 */
+    public function posterrestore()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('回滚海报备份', '将恢复该次海报更新前的影片轮播图与推荐等级，确定？', true)) {
+            return $r;
+        }
+        $res = Poster::restore((string)input('file', ''));
+        return $res['ok'] ? $this->success($res['msg'], url('nnzs/poster')) : $this->error($res['msg']);
+    }
+
+    private function siteBaseUrl()
+    {
+        $scheme = (string)Config::get('http', 'http');
+        $host = (string)Config::get('domian', '');
+        $base = ($host !== '' && strpos($host, '://') === false) ? ($scheme . '://' . $host) : $host;
+        $site = rtrim($base !== '' ? $base : (string)($GLOBALS['config']['site']['site_url'] ?? ''), '/');
+        if ($site !== '' && strpos($site, '://') !== false) {
+            return $site;
+        }
+        $reqHost = isset($_SERVER['HTTP_HOST']) ? trim((string)$_SERVER['HTTP_HOST']) : '';
+        if ($reqHost !== '') {
+            $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+                || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+            return ($https ? 'https://' : 'http://') . $reqHost;
+        }
+        return '';
     }
 
     public function replace()
     {
         $this->needInstalled();
         $d = $this->storeData();
-        return $this->page('replace', ['replist' => $d['replist'], 'backups' => Backup::lists(20)]);
+        $rules = Replacer::normalizeRules($d['replist']);
+        $pendingCount = 0;
+        $totalMatched = 0;
+        foreach ($rules as $r) {
+            if ($r['match_count'] > 0 && $r['enabled']) {
+                $pendingCount++;
+                $totalMatched += $r['match_count'];
+            }
+        }
+        $site = $this->siteBaseUrl();
+        $apiEntry = Cron::apiEntry();
+        $key = Config::authKey();
+        $keyMask = $key === '' ? '' : substr($key, 0, 4) . str_repeat('*', max(0, strlen($key) - 8)) . substr($key, -4);
+        return $this->page('replace', [
+            'd'               => $d,
+            'rules'           => $rules,
+            'replist'         => $d['replist'],
+            'pending_count'   => $pendingCount,
+            'total_matched'   => $totalMatched,
+            'img_total'       => (int)($d['img_total'] ?? 0),
+            'play_total'      => (int)($d['play_total'] ?? 0),
+            'history'         => Replacer::history(30),
+            'backups'         => Replacer::backups(20),
+            'conf'            => Config::all(),
+            'auth_key'        => $key,
+            'key_mask'        => $keyMask,
+            'site_base'       => $site,
+            'api_entry'       => $apiEntry,
+            'replace_url'     => $site . $apiEntry . '/auto/replace',
+            'autoreplace_url' => $site . $apiEntry . '/auto/autoreplace',
+        ]);
+    }
+
+    /** 保存自动替换开关（允许远程/自动替换播放地址、封面图片） */
+    public function replacesetting()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) {
+            return $this->error('请从自动替换页面提交设置');
+        }
+        $p = input('post.');
+        Config::set([
+            'auto_replace_play' => !empty($p['auto_replace_play']) ? '1' : '0',
+            'auto_replace_img'  => !empty($p['auto_replace_img']) ? '1' : '0',
+        ]);
+        return $this->success('自动替换开关已保存', url('nnzs/replace'));
+    }
+
+    /** 手动替换前实时预览本站命中影片条数与 SQL */
+    public function replacepreview()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) {
+            return $this->error('请使用预览按钮');
+        }
+        $type = Replacer::normalizeType((string)input('post.types', ''));
+        $old = (string)input('post.old', '', null);
+        $new = (string)input('post.new', '', null);
+        if ($type === '') {
+            return $this->error('替换类型错误');
+        }
+        if ($old === '') {
+            return $this->error('原字符串不能为空');
+        }
+        $cnt = Replacer::matchCount($type, $old);
+        return $this->success('当前命中 ' . $cnt . ' 条影片', null, [
+            'match_count' => $cnt,
+            'sql'         => Replacer::sqlPreview($type, $old, $new),
+        ]);
     }
 
     public function crons()
@@ -305,7 +433,12 @@ class Nnzs extends Base
             $v['trigger'] = $base . Cron::triggerPath($v['name'] ?? $v['key']);
         }
         unset($v);
-        return $this->page('crons', ['list' => $list]);
+        return $this->page('crons', [
+            'list'      => $list,
+            'auth_key'  => Config::authKey(),
+            'site_base' => $this->siteBaseUrl(),
+            'api_entry' => Cron::apiEntry(),
+        ]);
     }
 
     public function config()
@@ -328,8 +461,77 @@ class Nnzs extends Base
         $envKey = trim((string)getenv('NNZS_AUTH_KEY')) !== '' || !empty($_SERVER['NNZS_AUTH_KEY']) || !empty($_ENV['NNZS_AUTH_KEY']);
         $key = Config::authKey();
         return $this->page('config', ['conf' => $conf, 'env_key' => $envKey,
+            'auth_key' => $key,
             'key_mask' => $key === '' ? '' : substr($key, 0, 4) . str_repeat('*', max(0, strlen($key) - 8)) . substr($key, -4),
+            'backups' => Backup::lists(50),
             'api_entry' => Cron::apiEntry()]);
+    }
+
+    /** 一键环境与连通性体检 */
+    public function health()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) {
+            return $this->error('请从概览页触发体检');
+        }
+        $res = Health::check();
+        $msg = '体检完成：正常 ' . $res['ok_count'] . ' 项，注意 ' . $res['warn_count'] . ' 项，异常 ' . $res['fail_count'] . ' 项';
+        return $this->success($msg, null, $res);
+    }
+
+    /** 一键修复 MacCMS10 视频入库判重规则（改为按片名+分类 ,a,b） */
+    public function fixinrule()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('修复视频采集判重规则', '将把「采集参数配置」的视频入库判重规则设为「片名 + 分类」（,a,b），避免演员/导演为空时不同影片被误合并，确定？')) {
+            return $r;
+        }
+        $res = Health::fixVodInrule();
+        return $res['ok'] ? $this->success($res['msg'], url('nnzs/index')) : $this->error($res['msg']);
+    }
+
+    /** 重置运行口令（auth_key），若已开启登记则自动向商店补登记 */
+    public function rotatekey()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('重置运行口令', '生成新的 24 位运行口令；旧宝塔脚本中的 X-Nnzs-Token 需同步更新。如已启用登记，将自动向服务端同步新口令。', true)) {
+            return $r;
+        }
+        $envKey = trim((string)getenv('NNZS_AUTH_KEY')) !== '' || !empty($_SERVER['NNZS_AUTH_KEY']) || !empty($_ENV['NNZS_AUTH_KEY']);
+        if ($envKey) {
+            return $this->error('当前口令来自环境变量 NNZS_AUTH_KEY，请直接在服务器环境中修改');
+        }
+        $newKey = mac_get_rndstr(24);
+        Config::set(['auth_key' => $newKey]);
+        $extra = '';
+        if ((string)Config::get('report', '1') === '1') {
+            $reg = Store::ensureRegistered(true);
+            $extra = !empty($reg['ok']) ? '，并已同步登记到助手服务端' : '（服务端同步登记提示：' . $reg['msg'] . '，可稍后点补登记）';
+        }
+        Log::info('管理员已重置牛牛助手运行口令');
+        return $this->success('运行口令已重新生成' . $extra . '，请记得更新宝塔计划任务脚本中的 X-Nnzs-Token', url('nnzs/config'));
+    }
+
+    /** 删除单个数据备份文件 */
+    public function backupdelete()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('删除备份文件', '删除后无法从该备份文件恢复，确定删除？', true)) {
+            return $r;
+        }
+        $res = Backup::delete((string)input('file', ''));
+        return $res['ok'] ? $this->success($res['msg'], url('nnzs/config')) : $this->error($res['msg']);
+    }
+
+    /** 清理过期数据备份（保留最新 20 份） */
+    public function backupprune()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('清理旧数据备份', '仅保留最新的 20 份数据备份（不影响升级回滚备份），清理其余旧备份，确定？', true)) {
+            return $r;
+        }
+        $removed = Backup::prune(20);
+        return $this->success('已清理 ' . $removed . ' 份旧备份文件', url('nnzs/config'));
     }
 
     /** 在线客服：跳转商店返回的客服链接 */
@@ -463,11 +665,11 @@ class Nnzs extends Base
 
     public function groups()
     {
-        if ($r = $this->confirmOr('重置会员组权限', '游客 / 默认会员 / VIP会员 三个组将被设置为可访问全部分类、全部权限。执行前自动备份会员组表。', true)) {
+        if ($r = $this->confirmOr('重置会员组权限', '游客 / 默认会员 / VIP会员 三个组将被设置为可访问全部分类、全部权限（保留自定义组名）。执行前自动备份会员组表。', true)) {
             return $r;
         }
         try {
-            Group::grantAll();
+            Group::grantAll(true);
         } catch (\Throwable $e) {
             return $this->error('设置失败（已回滚）：' . $e->getMessage());
         }
@@ -495,20 +697,59 @@ class Nnzs extends Base
     public function replacedo()
     {
         $this->needInstalled();
-        if ($r = $this->confirmOr('执行批量替换', '对全部影片的封面或播放地址做字符串替换。执行前自动备份受影响行原值。', true)) {
+        if ($r = $this->confirmOr('执行自动替换', '对本站影片的封面或播放地址执行字符串替换。执行前自动备份受影响行原值。', true)) {
             return $r;
         }
-        $type = (string)input('post.types');
-        $old = (string)input('post.old', '', null);
-        $new = (string)input('post.new', '', null);
-        if ($old === '') {
-            return $this->error('原字符串不能为空');
+        $type = (string)input('types', '');
+        $old = (string)input('old', '', null);
+        $new = (string)input('new', '', null);
+        $sid = (string)input('sid', '');
+        $via = (string)input('via', 'manual');
+        if (!in_array($via, ['manual', 'rule'], true)) {
+            $via = 'manual';
         }
-        $n = Replacer::replace($type, $old, $new);
-        if ($n === false) {
-            return $this->error('替换类型错误');
+        $label = (string)input('label', '');
+        $res = Replacer::execute($type, $old, $new, ['sid' => $sid, 'via' => $via, 'label' => $label]);
+        if (!$res['ok']) {
+            return $this->error($res['msg']);
         }
-        return $this->success(($type === 'img' ? '封面' : '播放地址') . "替换完成，影响 $n 条", url('nnzs/replace'));
+        return $this->success($res['msg'], url('nnzs/replace'), $res);
+    }
+
+    /** 一键执行服务端 replist 中全部命中的待替换规则 */
+    public function replacebatch()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('一键执行全部待替换', '按服务端替换规则自动检测并替换本站命中影片（遵守替换开关，执行前自动备份）。', true)) {
+            return $r;
+        }
+        $refresh = (string)input('refresh', '') === '1';
+        $force = (string)input('force', '') === '1';
+        $d = $this->storeData($refresh);
+        if (empty($d['replist'])) {
+            return $this->success('当前服务端暂无替换规则', url('nnzs/replace'));
+        }
+        $res = Replacer::applyRules($d['replist'], $force, 'batch');
+        $msg = '批量替换完成：执行 ' . $res['applied'] . ' 条规则，影响 ' . $res['affected'] . ' 条影片';
+        if ($res['zero'] > 0) {
+            $msg .= '（' . $res['zero'] . ' 条无命中跳过）';
+        }
+        if ($res['disabled'] > 0) {
+            $msg .= '（' . $res['disabled'] . ' 条因对应开关关闭已跳过）';
+        }
+        return $this->success($msg, url('nnzs/replace'), $res);
+    }
+
+    /** 从自动替换备份恢复受影响影片 */
+    public function replacerestore()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('回滚替换备份', '将把备份快照中记录的影片封面或播放地址恢复为替换前原值，确定？', true)) {
+            return $r;
+        }
+        $file = (string)input('file', '');
+        $res = Replacer::restore($file);
+        return $res['ok'] ? $this->success($res['msg'], url('nnzs/replace')) : $this->error($res['msg']);
     }
 
     /** 异步采集面板：每个资源站一个任务（任务号由本站随机 siteid 派生） */
@@ -527,10 +768,15 @@ class Nnzs extends Base
             }
             $code = Rsync::codeFor($from);
             $t = $local['tasks'][$code] ?? [];
+            $rem = is_array($t['remote'] ?? null) ? $t['remote'] : [];
+            $rProg = isset($rem['progress']) ? max(0, (int)$rem['progress']) : 0;
+            $rTot = isset($rem['total']) ? max(0, (int)$rem['total']) : 0;
+            $rPct = $rTot > 0 ? min(100, (int)round($rProg * 100 / $rTot)) : 0;
             $rows[] = [
                 'from_code' => $from, 'name' => trim((string)($api['name'] ?? '')) ?: '未命名资源',
                 'onboard' => (bool)Rsync::resolve($from, $d),
-                'remote' => $t['remote'] ?? [], 'remote_time' => $t['remote_time'] ?? 0,
+                'remote' => $rem, 'remote_time' => $t['remote_time'] ?? 0,
+                'remote_prog' => $rProg, 'remote_total' => $rTot, 'remote_pct' => $rPct,
                 'push' => ($t['push'] ?? []) + ['received' => 0, 'inserted' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0,
                     'last_page' => 0, 'pagecount' => 0, 'last_time' => 0, 'last_error' => ''],
                 'last_action' => $t['last_action'] ?? '', 'last_result' => $t['last_result'] ?? '',
@@ -544,6 +790,7 @@ class Nnzs extends Base
         return $this->page('rsync', ['rows' => $rows, 'hb' => $local['heartbeat'], 'hbtask' => Cron::heartbeatTask(),
             'heartbeat_supported' => Cron::supportsHeartbeat(),
             'heartbeat_url' => ($site !== '' && strpos($site, '://') !== false ? $site : '') . Cron::apiEntry() . '/auto/heartbeat',
+            'auth_key' => Config::authKey(),
             'reg' => $reg,
             'push_url' => ($site !== '' && strpos($site, '://') !== false ? $site : '') . Cron::apiEntry() . '/auto/rsync']);
     }
@@ -597,16 +844,142 @@ class Nnzs extends Base
         return $res['ok'] ? $this->success('助手服务端返回：' . $msg, url('nnzs/rsync')) : $this->error($msg);
     }
 
-    /** 保留旧入口，独立插件拒绝使用整合版在线升级包。 */
+    /** 异步采集页面轮询刷新快照（不整页刷新，返回每个资源的最新进度与接收统计） */
+    public function rsyncsnapshot()
+    {
+        $this->needInstalled();
+        if (!$this->request->isPost()) {
+            return $this->error('仅支持 POST 轮询');
+        }
+        $syncRemote = (string)input('post.remote', '1') === '1';
+        $remoteMsg = '';
+        if ($syncRemote) {
+            $st = Rsync::status(null);
+            if (empty($st['ok'])) {
+                $remoteMsg = (string)($st['msg'] ?? '');
+            }
+        }
+        $local = Rsync::all();
+        $items = [];
+        foreach ($local['tasks'] as $code => $t) {
+            if (!is_array($t) || empty($t['from_code'])) {
+                continue;
+            }
+            $rem = is_array($t['remote'] ?? null) ? $t['remote'] : [];
+            $push = is_array($t['push'] ?? null) ? $t['push'] : [];
+            $prog = max(0, (int)($rem['progress'] ?? 0));
+            $tot = max(0, (int)($rem['total'] ?? 0));
+            $pct = $tot > 0 ? min(100, (int)round($prog * 100 / $tot)) : 0;
+            $items[(string)$t['from_code']] = [
+                'status'      => (string)($rem['status'] ?? ($rem['msg'] ?? '')),
+                'label'       => (string)($rem['label'] ?? ($rem['msg'] ?? '')),
+                'progress'    => $prog,
+                'total'       => $tot,
+                'percent'     => $pct,
+                'fail'        => (int)($rem['fail'] ?? 0),
+                'last_error'  => (string)($rem['last_error'] ?? ''),
+                'remote_time' => !empty($t['remote_time']) ? date('m-d H:i:s', (int)$t['remote_time']) : '',
+                'push'        => [
+                    'last_page'  => (int)($push['last_page'] ?? 0),
+                    'pagecount'  => (int)($push['pagecount'] ?? 0),
+                    'received'   => (int)($push['received'] ?? 0),
+                    'inserted'   => (int)($push['inserted'] ?? 0),
+                    'updated'    => (int)($push['updated'] ?? 0),
+                    'skipped'    => (int)($push['skipped'] ?? 0),
+                    'failed'     => (int)($push['failed'] ?? 0),
+                    'last_time'  => !empty($push['last_time']) ? date('m-d H:i:s', (int)$push['last_time']) : '',
+                    'last_error' => (string)($push['last_error'] ?? ''),
+                ],
+                'event'       => (string)($t['event'] ?? ''),
+                'event_msg'   => (string)($t['event_msg'] ?? ''),
+            ];
+        }
+        return $this->success($remoteMsg === '' ? '已刷新最新进度' : ('本地已刷新（服务端提示：' . $remoteMsg . '）'), null, ['items' => $items]);
+    }
+
+    /** 一键回滚到某次在线升级前的版本备份 */
+    public function upgraderollback()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('回滚插件版本', '将从升级前备份恢复 addons/niuniuzs 与同步运行文件到升级前版本，保留全部站点配置，确定？', true)) {
+            return $r;
+        }
+        $dir = (string)input('dir', '');
+        $res = Upgrade::rollback($dir);
+        return $res['code'] == 1 ? $this->success($res['msg'], url('nnzs/index')) : $this->error($res['msg']);
+    }
+
+    /** 检查独立插件最新版本（强制刷新服务端缓存） */
+    public function checkupdate()
+    {
+        $this->needInstalled();
+        if ($r = $this->confirmOr('检查在线更新', '清除本地缓存并从助手服务端拉取最新版本信息。')) {
+            return $r;
+        }
+        $d = Store::data(true);
+        if (empty($d['online'])) {
+            return $this->error('助手服务端暂不可达（' . Store::$lastError . '）');
+        }
+        $u = Upgrade::check($d);
+        if (!$u['valid']) {
+            return $this->error('服务端未返回有效版本号');
+        }
+        if ($u['available']) {
+            return $this->success('发现新版本 v' . $u['remote'] . '（当前 v' . $u['local'] . '），可点击「一键在线升级」', url('nnzs/index'), $u);
+        }
+        return $this->success('当前已是最新版本 v' . $u['local'] . '（服务端 v' . $u['remote'] . '）', url('nnzs/index'), $u);
+    }
+
+    /** 下载并校验独立插件升级包（支持两步升级的第一步） */
     public function update()
     {
         $this->needInstalled();
-        return $this->error('独立插件请通过插件包更新：先禁用，覆盖 addons/niuniuzs 后重新启用；不支持整合版在线升级包');
+        if ($r = $this->confirmOr('下载独立插件升级包', '从助手服务端下载独立插件升级包并校验 SHA256 与文件清单（不会立即覆盖当前文件）。')) {
+            return $r;
+        }
+        $d = Store::data(true);
+        $u = Upgrade::check($d);
+        $target = trim((string)input('to', $u['remote']));
+        if ($target === '' || !preg_match(Upgrade::VERSION_RE, $target)) {
+            return $this->error('未获取到有效的目标版本号');
+        }
+        if (!$u['valid'] || $target !== $u['remote']) {
+            return $this->error('线上版本号已变化（当前线上 v' . $u['remote'] . '），请刷新页面后重试');
+        }
+        if (!$u['available'] && (string)input('force', '') !== '1') {
+            return $this->error('当前版本 v' . $u['local'] . ' 已不低于线上版本 v' . $target . '，无需升级');
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+        $res = Upgrade::download($target);
+        return $res['code'] == 1 ? $this->success($res['msg'], url('nnzs/index'), $res) : $this->error($res['msg']);
     }
 
-    /** 已下载的整合版升级包同样不能覆盖独立插件。 */
+    /** 应用升级包（auto=1 时执行「下载校验 + 备份 + 覆盖同步 + 刷新缓存」一键在线升级） */
     public function upgradeapply()
     {
-        return $this->update();
+        $this->needInstalled();
+        if ($r = $this->confirmOr('应用在线升级', '将备份当前插件文件到 application/data/backup/nnzs/，更新 addons/niuniuzs 并同步运行目录，失败自动回滚。', true)) {
+            return $r;
+        }
+        $d = Store::data(true);
+        $u = Upgrade::check($d);
+        $target = trim((string)input('to', $u['remote']));
+        if ($target === '' || !preg_match(Upgrade::VERSION_RE, $target)) {
+            return $this->error('未获取到有效的目标版本号');
+        }
+        if (!$u['valid'] || $target !== $u['remote']) {
+            return $this->error('线上版本号已变化（当前线上 v' . $u['remote'] . '），请刷新页面后重试');
+        }
+        if (!$u['available'] && (string)input('force', '') !== '1') {
+            return $this->error('当前版本 v' . $u['local'] . ' 已不低于线上版本 v' . $target . '，无需升级');
+        }
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+        $auto = (string)input('auto', '1') !== '0';
+        $res = $auto ? Upgrade::oneClick($target) : Upgrade::apply($target);
+        return $res['code'] == 1 ? $this->success($res['msg'], url('nnzs/index'), $res) : $this->error($res['msg']);
     }
 }

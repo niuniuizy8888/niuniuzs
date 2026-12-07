@@ -116,6 +116,8 @@ class Store
             'apilist'   => self::rows($pick('apilist')),
             'apijsonlist' => self::rows($pick('apijsonlist')),
             'replist'   => self::rows($pick('replist')),
+            'img_total' => is_numeric($pick('img', 0)) ? (int)$pick('img', 0) : 0,
+            'play_total'=> is_numeric($pick('play', 0)) ? (int)$pick('play', 0) : 0,
             'imgadlist' => self::rows($pick('imgad')),
             'nvalist'   => self::rows($pick('nva')),
             'topinfo'   => is_scalar($pick('topinfo', '')) ? (string)$pick('topinfo', '') : '',   // 契约外的旧字段，可缺省
@@ -148,7 +150,7 @@ class Store
             foreach ($data['nvalist'] ?? [] as $link) {
                 $name = $link['name'] ?? '';
                 $href = $link['url'] ?? '';
-                if (is_string($name) && preg_match('/^(?:(?:TG|Telegram)\s*客服|在线客服|客服)$/iu', trim($name))
+                if (is_string($name) && preg_match('/^(?:联系\s*)?(?:(?:TG|Telegram)\s*客服|在线客服|客服)$/iu', trim($name))
                     && is_string($href) && mac_is_http_url(trim($href))) {
                     $url = trim($href);
                     break;
@@ -157,7 +159,7 @@ class Store
         }
         $host = strtolower((string)parse_url($url, PHP_URL_HOST));
         $telegram = in_array($host, ['t.me', 'telegram.me', 'www.t.me', 'www.telegram.me'], true);
-        return ['url' => $url, 'label' => $telegram ? 'TG客服' : '在线客服'];
+        return ['url' => $url, 'label' => $telegram ? '联系TG客服' : '联系在线客服'];
     }
 
     /** 根据 apiinfo 找资源站条目 */

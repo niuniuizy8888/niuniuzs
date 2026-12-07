@@ -1,21 +1,71 @@
 {if condition="!empty($nnzs_ad)"}
 <style>
-.nnzs-ad{margin:0 0 12px}.nnzs-ad .nnzs-ad-head{font-size:13px;color:#666;margin-bottom:8px;line-height:1.6}
+.nnzs-ad{margin:0 0 14px}
+.nnzs-ad .layui-card-body{padding:12px 14px}
+.nnzs-ad .nnzs-ad-head{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:8px 12px;
+    margin-bottom:10px;
+    border-radius:8px;
+    background:var(--nnzs-hover-bg);
+    border:1px solid var(--nnzs-border);
+    font-size:.8125rem;
+    color:var(--nnzs-text);
+    line-height:1.7;
+}
+.nnzs-ad .nnzs-ad-head-tag{
+    flex:none;
+    padding:1px 8px;
+    border-radius:99px;
+    background:var(--nnzs-accent);
+    color:#fff;
+    font-size:.75rem;
+    font-weight:700;
+    margin-top:2px;
+}
+.nnzs-ad .nnzs-ad-head-body{flex:1;min-width:0}
+.nnzs-ad .nnzs-ad-head-body p{margin:0}
 .nnzs-ad a,.nnzs-ad a:hover,.nnzs-ad a:focus,.nnzs-ad-head a u{text-decoration:none}
-.nnzs-ad .nnzs-ad-head a{border-radius:3px;padding:1px 3px;color:#096489;background:#eef7fb;font-weight:600}
-.nnzs-ad .nnzs-ad-head a:hover,.nnzs-ad .nnzs-ad-head a:focus{color:#064b68;background:#dceff7}
-.nnzs-ad a:focus-visible{outline:2px solid #096489;outline-offset:2px}
-.nnzs-ad-img{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
-.nnzs-ad-img a{display:block;height:90px;border:1px solid #eee;border-radius:4px;overflow:hidden;background:#fafafa}
+.nnzs-ad .nnzs-ad-head a{border-radius:5px;padding:1px 7px;color:var(--nnzs-accent-hover);background:var(--nnzs-card-bg);border:1px solid var(--nnzs-border-strong);font-weight:700;display:inline-block}
+.nnzs-ad .nnzs-ad-head a:hover,.nnzs-ad .nnzs-ad-head a:focus{color:#fff;background:var(--nnzs-accent);border-color:var(--nnzs-accent)}
+.nnzs-ad a:focus-visible{outline:2px solid var(--nnzs-accent-hover);outline-offset:2px}
+.nnzs-ad-img{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.nnzs-ad-img a{
+    display:block;
+    height:92px;
+    border:1px solid var(--nnzs-border);
+    border-radius:8px;
+    overflow:hidden;
+    background:var(--nnzs-hover-bg);
+    box-shadow:0 2px 6px -3px rgba(31,45,40,.14);
+    transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.nnzs-ad-img a:hover{transform:translateY(-1px);border-color:var(--nnzs-accent);box-shadow:0 6px 14px -6px rgba(22,115,91,.3)}
 .nnzs-ad-img img{display:block;width:100%;height:100%;object-fit:fill}
-.nnzs-ad-txt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 12px}
-.nnzs-ad-txt a{display:block;margin:0;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nnzs-ad-txt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}
+.nnzs-ad-txt a{
+    display:block;
+    margin:0;
+    padding:4px 8px;
+    border-radius:6px;
+    background:var(--nnzs-hover-bg);
+    border:1px solid transparent;
+    font-size:.8125rem;
+    font-weight:600;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    transition:background-color .15s ease,border-color .15s ease;
+}
+.nnzs-ad-txt a:hover{background:var(--nnzs-card-bg);border-color:var(--nnzs-accent)}
 @media (max-width:900px){.nnzs-ad-txt{grid-template-columns:repeat(2,minmax(0,1fr))}.nnzs-ad-img{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="layui-card nnzs-ad"><div class="layui-card-body">
-    {if condition="$nnzs_ad.info neq ''"}<div class="nnzs-ad-head">{$nnzs_ad.info}</div>{/if}
+    {if condition="$nnzs_ad.info neq ''"}<div class="nnzs-ad-head"><span class="nnzs-ad-head-tag">公告</span><div class="nnzs-ad-head-body">{$nnzs_ad.info}</div></div>{/if}
     <div class="nnzs-ad-img">{volist name="nnzs_ad.imgadlist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url']) && !empty($vo['img']) && mac_is_http_url($vo['img'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow"><img src="{$vo.img|htmlspecialchars}" alt="{$vo.name|default=''|htmlspecialchars}" referrerpolicy="no-referrer"></a>{/if}{/volist}</div>
-    <div class="nnzs-ad-txt">{volist name="nnzs_ad.imglist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow" style="color:{:['#FF00FF','red','blue','#0c9c0c','#9400D3','#00bec7'][$key%6]}">🔥 {$vo.name|default=''|htmlspecialchars}</a>{/if}{/volist}
-    {volist name="nnzs_ad.nvalist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>{/if}{/volist}</div>
+    <div class="nnzs-ad-txt">{volist name="nnzs_ad.imglist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow" style="color:{:['#9B1D64','#B42318','#1D4ED8','#16735B','#6D28D9','#0E7490'][$key%6]}">🔥 {$vo.name|default=''|htmlspecialchars}</a>{/if}{/volist}
+    {volist name="nnzs_ad.nvalist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}<a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow" style="color:#16735B">{$vo.name|default=''|htmlspecialchars}</a>{/if}{/volist}</div>
 </div></div>
 {/if}

@@ -7,7 +7,9 @@ Thumbs.db
 *~
 
 # Release archives (build on demand; do not track dated zips)
+dist/
 *.zip
+*.zip.sha256
 *.tar
 *.tar.gz
 *.tgz

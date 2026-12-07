@@ -23,10 +23,11 @@ class Niuniuzs extends Addons
         'index'    => '牛牛助手',
         'resource' => '资源推荐',
         'poster'   => '影视海报',
+        'replace'  => '自动替换',
         'crons'    => '采集任务',
         'rsync'    => '异步采集',
         'config'   => '助手设置',
-        'service'  => '在线客服',
+        'service'  => '联系TG客服',
     ];
 
     private static $rendering = false;

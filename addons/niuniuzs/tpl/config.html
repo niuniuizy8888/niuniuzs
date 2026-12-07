@@ -1,40 +1,132 @@
 {include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
-    <form class="layui-form" method="post" action="{:url('nnzs/config')}">
-        <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
-        <div class="layui-form-item">
-            <label class="layui-form-label">服务端地址</label>
-            <div class="layui-input-block"><input type="text" name="api_url" value="{$conf.api_url|htmlspecialchars}" class="layui-input" placeholder="https://api.niuniucms.cc"></div>
-            <div class="layui-input-block nnzs-tip">资源列表、分类、海报、替换通知均从牛牛助手服务端拉取（/?macapi）。</div>
+    <div class="layui-row layui-col-space15">
+        <div class="layui-col-md5">
+            <div class="layui-card">
+                <div class="layui-card-header">
+                    <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>基础设置</span>
+                </div>
+                <div class="layui-card-body">
+                    <form class="layui-form" method="post" action="{:nnzs_url('nnzs/config')}">
+                        <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="nnzs-api-url">服务端地址</label>
+                            <div class="layui-input-block"><input id="nnzs-api-url" type="text" name="api_url" value="{$conf.api_url|htmlspecialchars}" class="layui-input" placeholder="https://api.niuniucms.cc"></div>
+                            <div class="layui-input-block nnzs-tip" style="margin-top:5px">资源列表、分类、海报、自动替换通知与在线升级包均从牛牛助手服务端拉取。</div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="nnzs-cache-ttl">数据缓存</label>
+                            <div class="layui-input-inline" style="width:120px"><input id="nnzs-cache-ttl" type="number" name="cache_ttl" value="{$conf.cache_ttl|htmlspecialchars}" class="layui-input"></div>
+                            <div class="layui-form-mid nnzs-tip">秒，60 ~ 86400</div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">安装登记</label>
+                            <div class="layui-input-block"><input type="checkbox" name="report" value="1" lay-skin="switch" lay-text="登记|不登记" {if condition="$conf.report eq '1'"}checked{/if}></div>
+                            <div class="layui-input-block nnzs-tip" style="margin-top:5px">初始化时向助手服务端登记：域名、站点名、服务器 IP、口令、随机安装标识。</div>
+                        </div>
+                        <div class="layui-form-item" style="margin-bottom:0">
+                            <div class="layui-input-block"><button class="layui-btn" lay-submit lay-filter="formSubmit">保存设置</button></div>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
-        <div class="layui-form-item">
-            <label class="layui-form-label">数据缓存</label>
-            <div class="layui-input-inline" style="width:120px"><input type="number" name="cache_ttl" value="{$conf.cache_ttl|htmlspecialchars}" class="layui-input"></div>
-            <div class="layui-form-mid nnzs-tip">秒，60 ~ 86400</div>
-        </div>
-        <div class="layui-form-item">
-            <label class="layui-form-label">安装登记</label>
-            <div class="layui-input-block"><input type="checkbox" name="report" value="1" lay-skin="switch" lay-text="登记|不登记" {if condition="$conf.report eq '1'"}checked{/if}></div>
-            <div class="layui-input-block nnzs-tip">初始化时向助手服务端登记：域名、站点名、服务器 IP、口令、随机安装标识。</div>
-        </div>
-        <div class="layui-form-item">
-            <div class="layui-input-block"><button class="layui-btn" lay-submit lay-filter="formSubmit">保存</button></div>
-        </div>
-    </form>
 
-    <fieldset class="layui-elem-field"><legend>远程站长接口（兼容旧版，不变）</legend>
-        <div class="layui-field-box">
-            <table class="layui-table nnzs-kv" lay-size="sm">
-                <tr><td>运行口令</td><td>{if condition="$key_mask neq ''"}{$key_mask|htmlspecialchars}{else}<span style="color:#FF5722">未初始化，接口全部拒绝</span>{/if}
-                    {if condition="$env_key"}<span class="layui-badge layui-bg-orange">来自环境变量 NNZS_AUTH_KEY</span>{/if}</td></tr>
-                <tr><td>连通测试</td><td><code>{$api_entry}/auto/test?token=口令</code></td></tr>
-                <tr><td>触发采集</td><td><code>GET/POST {$api_entry}/auto/update</code> token</td></tr>
-            </table>
-            <p class="nnzs-tip">口令也可放在参数 key 或请求头 X-Nnzs-Token。完整口令保存在 application/extra/maccms.php 的 nnzs.auth_key。</p>
+        <div class="layui-col-md7">
+            <div class="layui-card">
+                <div class="layui-card-header">
+                    <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>远程站长接口与运行口令管理</span>
+                    {if condition="$key_mask neq ''"}<span class="nnzs-badge-ok">口令已启用</span>{else /}<span class="nnzs-badge-err">未初始化</span>{/if}
+                </div>
+                <div class="layui-card-body">
+                    <div class="nnzs-table-wrap">
+                    <table class="layui-table nnzs-kv" lay-size="sm">
+                        <tr><td>运行口令</td><td>
+                            {if condition="$key_mask neq ''"}
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                                <code id="nnzsAuthKeyDisplay">{$key_mask|htmlspecialchars}</code>
+                                <button type="button" class="layui-btn layui-btn-xs layui-btn-primary" id="nnzsToggleKeyBtn">显示完整口令</button>
+                                <button type="button" class="layui-btn layui-btn-xs" id="nnzsCopyKeyBtn">复制口令</button>
+                                {if condition="!$env_key"}
+                                <button type="button" class="layui-btn layui-btn-xs layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/rotatekey')}" confirm="将重新生成 24 位运行口令（并自动同步重新登记）；重置后需同步更新宝塔脚本中的 X-Nnzs-Token，确定？">重置口令</button>
+                                {else /}
+                                <span class="nnzs-badge-warn">来自环境变量 NNZS_AUTH_KEY</span>
+                                {/if}
+                            </div>
+                            {else /}<span class="nnzs-badge-err">未初始化，接口全部拒绝</span>{/if}
+                        </td></tr>
+                        <tr><td>连通测试</td><td><code>{$api_entry}/auto/test?token=口令</code></td></tr>
+                        <tr><td>远程替换</td><td><code>GET/POST {$api_entry}/auto/replace?token=口令&amp;types=play|img&amp;old=旧域名&amp;new=新域名</code></td></tr>
+                        <tr><td>自动同步替换</td><td><code>GET/POST {$api_entry}/auto/autoreplace</code>（拉取服务端规则并自动替换命中影片）</td></tr>
+                        <tr><td>定时自动海报</td><td><code>GET/POST {$api_entry}/auto/poster?mode=tophb&amp;levl=9</code>（自动按豆瓣 ID 更新轮播海报）</td></tr>
+                        <tr><td>触发采集</td><td><code>GET/POST {$api_entry}/auto/update</code>（依次触发全部启用中的采集任务）</td></tr>
+                    </table>
+                    </div>
+                    <p class="nnzs-tip" style="margin-top:10px">所有对外接口均支持参数 <code>token</code> / <code>key</code> 或请求头 <code>X-Nnzs-Token</code>。完整口令保存在 <code>application/extra/maccms.php</code> 的 <code>nnzs.auth_key</code>。</p>
+                </div>
+            </div>
         </div>
-    </fieldset>
+    </div>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>数据备份文件管理</span>
+            <span style="display:inline-flex;align-items:center;gap:8px">
+                <span class="nnzs-badge-no">共 {:count($backups)} 份</span>
+                {if condition="count($backups) gt 20"}
+                <button type="button" class="layui-btn layui-btn-xs layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/backupprune')}" confirm="仅保留最新 20 份数据备份，清理其余过期备份（不影响升级回滚备份），确定？">清理旧备份（仅留 20 份）</button>
+                {/if}
+            </span>
+        </div>
+        <div class="layui-card-body">
+            <div class="nnzs-table-wrap">
+            <table class="layui-table" lay-size="sm">
+                <thead><tr><th scope="col">备份文件名</th><th scope="col" width="96">大小</th><th scope="col" width="160">时间</th><th scope="col" width="84">操作</th></tr></thead>
+                <tbody>
+                {volist name="backups" id="b"}
+                <tr>
+                    <td style="word-break:break-all"><code>{$b.name|htmlspecialchars}</code></td>
+                    <td style="font-variant-numeric:tabular-nums">{$b.size} B</td>
+                    <td style="font-variant-numeric:tabular-nums">{$b.time|date='Y-m-d H:i:s',###}</td>
+                    <td><button type="button" class="layui-btn layui-btn-xs layui-btn-danger nnzs-ajax" data-href="{:nnzs_url('nnzs/backupdelete',['file'=>$b['name']])}" confirm="确认永久删除备份文件 {$b.name|htmlspecialchars}？">删除</button></td>
+                </tr>
+                {/volist}
+                {if condition="empty($backups)"}<tr><td colspan="4" align="center" class="nnzs-tip">暂无数据备份文件（存放于 <code>application/data/backup/nnzs/</code>）</td></tr>{/if}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
 </div>
 {include file="$nnzs_public_foot" /}
+<script>
+(function(){
+    var fullKey = {:json_encode($auth_key ?? '')};
+    var maskKey = {:json_encode($key_mask ?? '')};
+    var shown = false;
+    var disp = document.getElementById('nnzsAuthKeyDisplay');
+    var tBtn = document.getElementById('nnzsToggleKeyBtn');
+    var cBtn = document.getElementById('nnzsCopyKeyBtn');
+    if (tBtn && disp) {
+        tBtn.addEventListener('click', function(){
+            shown = !shown;
+            disp.textContent = shown ? fullKey : maskKey;
+            tBtn.textContent = shown ? '隐藏口令' : '显示完整口令';
+        });
+    }
+    if (cBtn) {
+        cBtn.addEventListener('click', function(){
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullKey).then(function(){ layui.layer.msg('已复制完整运行口令'); });
+            } else {
+                var ta = document.createElement('textarea'); ta.value = fullKey; document.body.appendChild(ta); ta.select();
+                try { document.execCommand('copy'); layui.layer.msg('已复制完整运行口令'); } catch (e) {}
+                document.body.removeChild(ta);
+            }
+        });
+    }
+})();
+</script>
 </body>
 </html>

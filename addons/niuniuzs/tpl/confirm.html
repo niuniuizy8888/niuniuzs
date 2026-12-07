@@ -1,15 +1,24 @@
 {include file="$nnzs_public_head" /}
+{include file="$nnzs_style" /}
 <div class="page-container nnzs-box nnzs-confirm">
-    <div class="layui-card {if condition="$confirm.danger"}nnzs-danger{/if}" style="max-width:640px;margin:30px auto">
-        <div class="layui-card-header">{$confirm.title|htmlspecialchars}</div>
+    <div class="layui-card {if condition="$confirm.danger"}nnzs-danger{/if}" style="max-width:600px;margin:38px auto">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title">
+                <span class="nnzs-head-dot" {if condition="$confirm.danger"}style="background:var(--nnzs-danger)"{/if}></span>
+                <span>{$confirm.title|htmlspecialchars}</span>
+            </span>
+            {if condition="$confirm.danger"}<span class="nnzs-badge-err">高危操作确认</span>{else /}<span class="nnzs-badge-ok">操作确认</span>{/if}
+        </div>
         <div class="layui-card-body">
-            <p>{$confirm.desc|htmlspecialchars}</p>
-            <form method="post" action="{$confirm.action|htmlspecialchars}" style="margin-top:15px">
+            <div style="padding:12px 14px;background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border);border-radius:8px;line-height:1.75;color:var(--nnzs-text)">
+                {$confirm.desc|htmlspecialchars}
+            </div>
+            <form method="post" action="{$confirm.action|htmlspecialchars}" style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px">
                 <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
                 <input type="hidden" name="confirm" value="1">
                 {foreach name="confirm.params" item="v" key="k"}<input type="hidden" name="{$k|htmlspecialchars}" value="{$v|htmlspecialchars}">{/foreach}
                 <button type="submit" class="layui-btn {if condition="$confirm.danger"}layui-btn-danger{/if}">确定执行</button>
-                <a class="layui-btn layui-btn-primary" href="{:url('nnzs/index')}">取消</a>
+                <a class="layui-btn layui-btn-primary" href="{:nnzs_url('nnzs/index')}">取消返回</a>
             </form>
         </div>
     </div>

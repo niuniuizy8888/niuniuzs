@@ -16,7 +16,7 @@ require_once __DIR__ . '/functions.php';
 class Config
 {
     const DEFAULT_API_URL = 'https://api.niuniucms.cc';
-    const VERSION = '2.0.0';
+    const VERSION = '2.0.1';
 
     /** @var array|null */
     private static $cache = null;
@@ -37,6 +37,8 @@ class Config
             'registered_at' => '', // 商店 macinstall 成功时间；缺省会导致 Config::set 静默丢弃
             'report'      => '1',  // 后台手动初始化时是否向商店登记（保持原插件默认：登记）
             'cache_ttl'   => '1800',
+            'auto_replace_play' => '1',  // 允许自动/远程替换播放地址
+            'auto_replace_img'  => '1',  // 允许自动/远程替换封面图片
             'schema'      => '0',
             'siteid_random' => '0',  // 本地升级迁移版本，见 upgradeSchema()
         ];

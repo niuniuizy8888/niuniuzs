@@ -1,88 +1,194 @@
 {include file="$nnzs_public_head" /}
-<style>
-.nnzs-rsync-scroll{max-width:100%;overflow-x:auto;margin:10px 0}
-.nnzs-rsync-scroll .nnzs-rsync-table{width:100%;min-width:820px;margin:0;table-layout:auto}
-.nnzs-rsync-scroll .nnzs-rsync-table[lay-size] th,
-.nnzs-rsync-scroll .nnzs-rsync-table[lay-size] td{padding:8px 10px}
-.nnzs-rsync-table .nnzs-fit{width:1%;white-space:nowrap}
-.nnzs-rsync-table .nnzs-source-name{font-size:16px;line-height:1.5;white-space:nowrap}
-.nnzs-rsync-table .nnzs-progress{min-width:9em;white-space:normal;overflow-wrap:anywhere}
-.nnzs-rsync-actions{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:middle}
-.nnzs-rsync-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:28px;padding:0 8px;margin:0;border:1px solid #ccd5da;border-radius:4px;background:#fff;color:#384952;font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer}
-.nnzs-rsync-btn:hover{background:#f1f4f5;color:#263740}
-.nnzs-rsync-btn:focus-visible{outline:2px solid #187e74;outline-offset:1px}
-.nnzs-rsync-start{background:#087e70;border-color:#087e70;color:#fff}
-.nnzs-rsync-start:hover{background:#05665a;color:#fff}
-.nnzs-rsync-all{color:#09695e;border-color:#9bcac3}
-.nnzs-rsync-all:hover{background:#edf8f5;color:#07584f}
-.nnzs-rsync-restart{color:#865813;border-color:#ddc498}
-.nnzs-rsync-restart:hover{background:#fff6e6;color:#73470c}
-.nnzs-rsync-stop{color:#aa413c;border-color:#dfb6b3}
-.nnzs-rsync-stop:hover{background:#fff1f0;color:#91332e}
-</style>
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
-    <blockquote class="layui-elem-quote">异步采集由牛牛助手服务端代采资源，资源需先在「资源推荐」页一键接入。
-        登记状态：{if condition="!empty($reg) && $reg.ok"}<span class="nnzs-badge-ok">{$reg.msg|default='已登记'|htmlspecialchars}</span>{else /}<span style="color:#FF5722">{$reg.msg|default='未登记'|htmlspecialchars}</span>{/if}
+    <style>
+    .nnzs-rsync-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+    .nnzs-rsync-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--nnzs-border);border-radius:8px;background:var(--nnzs-card-bg)}
+    .nnzs-rsync-scroll .nnzs-rsync-table{width:100%;min-width:860px;margin:0;border:0;table-layout:auto}
+    .nnzs-rsync-scroll .nnzs-rsync-table[lay-size] th,
+    .nnzs-rsync-scroll .nnzs-rsync-table[lay-size] td{padding:9px 11px}
+    .nnzs-rsync-table .nnzs-fit{width:1%;white-space:nowrap}
+    .nnzs-rsync-table .nnzs-source-name{font-size:.9375rem;line-height:1.5;white-space:nowrap;color:var(--nnzs-text)}
+    .nnzs-rsync-table .nnzs-progress{min-width:12em;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .nnzs-rsync-bar-wrap{height:8px;border-radius:99px;background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border);overflow:hidden;margin:5px 0}
+    .nnzs-rsync-bar{height:100%;border-radius:99px;background:linear-gradient(90deg var(--in-oklab),var(--nnzs-accent),var(--nnzs-accent-hover));transition:width .25s ease}
+    .nnzs-rsync-actions{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:middle}
+    .nnzs-rsync-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-block-size:28px;padding:0 10px;margin:0;border:1px solid var(--nnzs-border-strong);border-radius:6px;background:var(--nnzs-card-bg);color:var(--nnzs-text);font:inherit;font-size:.75rem;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+    .nnzs-rsync-btn:hover{background:var(--nnzs-hover-bg);border-color:var(--nnzs-accent);color:var(--nnzs-accent-hover)}
+    .nnzs-rsync-btn:focus-visible{outline:2px solid var(--nnzs-accent-hover);outline-offset:1px}
+    .nnzs-rsync-start{background:var(--nnzs-accent);border-color:var(--nnzs-accent);color:#fff;box-shadow:0 2px 5px -2px rgba(22,115,91,.35)}
+    .nnzs-rsync-start:hover{background:var(--nnzs-accent-hover);border-color:var(--nnzs-accent-hover);color:#fff}
+    .nnzs-rsync-all{color:var(--nnzs-accent-hover);border-color:#96C9B9}
+    .nnzs-rsync-all:hover{background:var(--nnzs-accent-soft);color:var(--nnzs-accent-hover)}
+    .nnzs-rsync-restart{color:var(--nnzs-warn);border-color:var(--nnzs-warn-bd)}
+    .nnzs-rsync-restart:hover{background:var(--nnzs-warn-bg);color:#7A4700}
+    .nnzs-rsync-stop{color:var(--nnzs-danger);border-color:var(--nnzs-danger-bd)}
+    .nnzs-rsync-stop:hover{background:var(--nnzs-danger-bg);color:#8F1D14}
+    .nnzs-poll-toggle{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:99px;background:var(--nnzs-card-bg);border:1px solid var(--nnzs-border-strong);font-size:.78rem;font-weight:600;color:var(--nnzs-text);cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+    .nnzs-poll-toggle:hover{border-color:var(--nnzs-accent);background:var(--nnzs-hover-bg)}
+    .nnzs-poll-toggle input{accent-color:var(--nnzs-accent);margin:0}
+    .nnzs-hb-cmd{margin:0;padding:10px 12px;background:var(--nnzs-input-bg);color:var(--nnzs-text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8125rem;line-height:1.6;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+    </style>
+
+    <blockquote class="layui-elem-quote">
+        <div class="nnzs-rsync-meta">
+            <span>异步采集由牛牛助手服务端代采资源，资源需先在「资源推荐」页一键接入。</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span>登记状态：{if condition="!empty($reg) && $reg.ok"}<span class="nnzs-badge-ok">{$reg.msg|default='已登记'|htmlspecialchars}</span>{else /}<span class="nnzs-badge-err">{$reg.msg|default='未登记'|htmlspecialchars}</span>{/if}</span>
+                <span id="nnzsPollStatus" class="nnzs-tip" role="status" aria-live="polite">上次心跳：{if condition="!empty($hb['time'])"}{$hb.time|date='Y-m-d H:i:s',###} {if condition="$hb.ok"}<span class="nnzs-badge-ok">成功</span>{else}<span class="nnzs-badge-err">失败 {$hb.msg|default=''|htmlspecialchars}</span>{/if}{else}从未{/if}</span>
+            </span>
+        </div>
     </blockquote>
-    <div class="my-toolbar-box">
-        <a class="layui-btn layui-btn-sm nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=statusall" confirm="从助手服务端刷新全部任务状态？">刷新全部状态</a>
-        <a class="layui-btn layui-btn-sm layui-btn-normal nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=heartbeat" confirm="立即向助手服务端发送一次心跳？">发送心跳</a>
-        <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=reregister" confirm="向助手服务端补登记本站（启用异步采集权限）？">补登记</a>
-        {if condition="$heartbeat_supported"}
-        {if condition="empty($hbtask) || $hbtask['status'] neq '1'"}
-        <a class="layui-btn layui-btn-sm layui-btn-primary nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=cron&enable=1" confirm="添加/启用每小时心跳的系统定时任务？">启用心跳定时任务</a>
-        {else}
-        <a class="layui-btn layui-btn-sm layui-btn-primary nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=cron&enable=0" confirm="停用心跳定时任务？">停用心跳定时任务</a>
-        {/if}
-        {/if}
-        <span class="nnzs-tip">上次心跳：{if condition="!empty($hb['time'])"}{$hb.time|date='Y-m-d H:i:s',###} {if condition="$hb.ok"}<span class="nnzs-badge-ok">成功</span>{else}<span style="color:#FF5722">失败 {$hb.msg|default=''|htmlspecialchars}</span>{/if}{else}从未{/if}</span>
-    </div>
-    {if condition="!$heartbeat_supported"}
-    <blockquote class="layui-elem-quote">自动心跳：在服务器计划任务中每小时访问
-        <code>{$heartbeat_url|htmlspecialchars}</code>，请求头携带 <code>X-Nnzs-Token</code>，值为「助手设置」中的运行口令。
-        当前 CMS 的系统定时任务不支持助手心跳类型。</blockquote>
-    {/if}
-    <div class="nnzs-rsync-scroll" role="region" aria-label="异步采集资源列表" tabindex="0">
-    <table class="layui-table nnzs-rsync-table" lay-size="sm">
-        <thead><tr><th class="nnzs-fit">资源</th><th class="nnzs-fit">接入</th><th>助手服务端进度</th><th>本站接收</th><th class="nnzs-fit">操作</th></tr></thead>
-        <tbody>
-        {volist name="rows" id="vo"}
-        <tr>
-            <td><strong class="nnzs-source-name">{$vo.name|htmlspecialchars}</strong></td>
-            <td class="nnzs-fit">{if condition="$vo.onboard"}<span class="nnzs-badge-ok">已接入</span>{else}<span class="nnzs-badge-no">未接入</span>{/if}</td>
-            <td class="nnzs-progress">{if condition="!empty($vo['remote'])"}
-                {$vo.remote.msg|default=''|htmlspecialchars} 进度 {$vo.remote.progress|default='-'|htmlspecialchars} / 共 {$vo.remote.total|default='-'|htmlspecialchars}，失败 {$vo.remote.fail|default='0'|htmlspecialchars}
-                {if condition="!empty($vo['remote']['last_error'])"}<div style="color:#FF5722">{$vo.remote.last_error|htmlspecialchars}</div>{/if}
-                <div class="nnzs-tip">{$vo.remote_time|date='m-d H:i:s',###}</div>
-                {else}-{/if}
-                {if condition="$vo.last_action neq ''"}<div class="nnzs-tip">最近操作：{$vo.last_action|htmlspecialchars} → {$vo.last_result|htmlspecialchars}</div>{/if}
-            </td>
-            <td class="nnzs-progress">{if condition="$vo.push.last_time gt 0"}
-                页 {$vo.push.last_page}/{$vo.push.pagecount}；收到 {$vo.push.received}，新增 {$vo.push.inserted}，更新 {$vo.push.updated}，跳过 {$vo.push.skipped}，失败 {$vo.push.failed}
-                {if condition="$vo.push.last_error neq ''"}<div style="color:#FF5722">{$vo.push.last_error|htmlspecialchars}</div>{/if}
-                <div class="nnzs-tip">{$vo.push.last_time|date='m-d H:i:s',###}{if condition="$vo.event neq ''"} 事件：<span {if condition="$vo.event eq 'error'"}style="color:#FF5722"{/if}>{$vo.event|htmlspecialchars} {$vo.event_msg|htmlspecialchars}</span>{/if}</div>
-                {else}-{/if}
-            </td>
-            <td>
-                {if condition="$vo.onboard"}
-                <div class="nnzs-rsync-actions">
-                    <button type="button" class="nnzs-rsync-btn nnzs-rsync-start nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=start&h=24&from_code={$vo.from_code|rawurlencode}" confirm="开始异步采集最近 24 小时更新？">采集当天</button>
-                    <button type="button" class="nnzs-rsync-btn nnzs-rsync-all nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=start&h=0&from_code={$vo.from_code|rawurlencode}" confirm="开始异步采集全部数据（耗时较长）？">采集全部</button>
-                    <button type="button" class="nnzs-rsync-btn nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=restart&h=0&from_code={$vo.from_code|rawurlencode}" confirm="从上次中断处继续？">继续</button>
-                    <button type="button" class="nnzs-rsync-btn nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=status&from_code={$vo.from_code|rawurlencode}" confirm="刷新该任务状态？">状态</button>
-                    <button type="button" class="nnzs-rsync-btn nnzs-rsync-restart nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=restart&h=0&full=1&from_code={$vo.from_code|rawurlencode}" confirm="从第 1 页全量重新采集？">全量重采</button>
-                    <button type="button" class="nnzs-rsync-btn nnzs-rsync-stop nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=stop&from_code={$vo.from_code|rawurlencode}" confirm="停止该任务？">停止</button>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>异步采集任务管理</span>
+            <label class="nnzs-poll-toggle"><input type="checkbox" id="nnzsAutoPoll"> 自动刷新进度（10 秒）</label>
+        </div>
+        <div class="layui-card-body">
+            <div class="my-toolbar-box">
+                <a class="layui-btn layui-btn-sm nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'statusall'])}" confirm="从助手服务端刷新全部任务状态？">刷新全部状态</a>
+                <a class="layui-btn layui-btn-sm layui-btn-normal nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'heartbeat'])}" confirm="立即向助手服务端发送一次心跳？">发送心跳</a>
+                <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'reregister'])}" confirm="向助手服务端补登记本站（启用异步采集权限）？">补登记</a>
+                {if condition="$heartbeat_supported"}
+                {if condition="empty($hbtask) || $hbtask['status'] neq '1'"}
+                <a class="layui-btn layui-btn-sm layui-btn-primary nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'cron','enable'=>1])}" confirm="添加/启用每小时心跳的系统定时任务？">启用心跳定时任务</a>
+                {else}
+                <a class="layui-btn layui-btn-sm layui-btn-primary nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'cron','enable'=>0])}" confirm="停用心跳定时任务？">停用心跳定时任务</a>
+                {/if}
+                {/if}
+            </div>
+
+            {if condition="!$heartbeat_supported"}
+            <div class="nnzs-cron-box" style="margin-top:0;margin-bottom:14px">
+                <div class="nnzs-cron-head">
+                    <div class="nnzs-cron-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        <span>自动心跳 · 宝塔计划任务 Shell 脚本（每小时 1 次）</span>
+                    </div>
+                    <button type="button" class="layui-btn layui-btn-xs" id="nnzsCopyHbBtn">一键复制宝塔心跳脚本（含 X-Nnzs-Token）</button>
                 </div>
-                {else}<a class="nnzs-rsync-btn" href="{:url('nnzs/resource')}">去接入</a>{/if}
-            </td>
-        </tr>
-        {/volist}
-        {if condition="empty($rows)"}<tr><td colspan="5" align="center">助手服务端暂无资源数据</td></tr>{/if}
-        </tbody>
-    </table>
+                <div class="nnzs-terminal">
+                    <div class="nnzs-terminal-bar">
+                        <span class="nnzs-terminal-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span>nnzs-heartbeat.sh</span>
+                    </div>
+                    <pre class="nnzs-hb-cmd">curl -fsSL --max-time 30 -H 'X-Nnzs-Token: {$auth_key|default=''|htmlspecialchars}' '{$heartbeat_url|htmlspecialchars}'</pre>
+                </div>
+                <p class="nnzs-tip" style="margin-top:8px">登录宝塔 → 计划任务 → Shell脚本 → 每小时执行 1 次 → 粘贴脚本保存即可保持异步采集心跳在线。</p>
+            </div>
+            {/if}
+
+            <div class="nnzs-rsync-scroll" role="region" aria-label="异步采集资源列表" tabindex="0">
+            <table class="layui-table nnzs-rsync-table" lay-size="sm">
+                <thead><tr><th scope="col" class="nnzs-fit">资源</th><th scope="col" class="nnzs-fit">接入</th><th scope="col">助手服务端进度</th><th scope="col">本站接收</th><th scope="col" class="nnzs-fit">操作</th></tr></thead>
+                <tbody>
+                {volist name="rows" id="vo"}
+                <tr data-rsync-from="{$vo.from_code|htmlspecialchars}">
+                    <td><strong class="nnzs-source-name">{$vo.name|htmlspecialchars}</strong></td>
+                    <td class="nnzs-fit">{if condition="$vo.onboard"}<span class="nnzs-badge-ok">已接入</span>{else}<span class="nnzs-badge-no">未接入</span>{/if}</td>
+                    <td class="nnzs-progress" data-col="remote">{if condition="!empty($vo['remote'])"}
+                        <div><strong>{$vo.remote.label|default=$vo.remote.msg|htmlspecialchars}</strong> · {$vo.remote_prog} / {$vo.remote_total} 页（{$vo.remote_pct}%），失败 {$vo.remote.fail|default='0'|htmlspecialchars}</div>
+                        <div class="nnzs-rsync-bar-wrap" aria-hidden="true"><div class="nnzs-rsync-bar" style="width:{$vo.remote_pct}%"></div></div>
+                        {if condition="!empty($vo['remote']['last_error'])"}<div class="nnzs-text-err">{$vo.remote.last_error|htmlspecialchars}</div>{/if}
+                        <div class="nnzs-tip">{$vo.remote_time|date='m-d H:i:s',###}</div>
+                        {else}-{/if}
+                        {if condition="$vo.last_action neq ''"}<div class="nnzs-tip">最近操作：{$vo.last_action|htmlspecialchars} → {$vo.last_result|htmlspecialchars}</div>{/if}
+                    </td>
+                    <td class="nnzs-progress" data-col="push">{if condition="$vo.push.last_time gt 0"}
+                        页 {$vo.push.last_page}/{$vo.push.pagecount}；收到 {$vo.push.received}，新增 {$vo.push.inserted}，更新 {$vo.push.updated}，跳过 {$vo.push.skipped}，失败 {$vo.push.failed}
+                        {if condition="$vo.push.last_error neq ''"}<div class="nnzs-text-err">{$vo.push.last_error|htmlspecialchars}</div>{/if}
+                        <div class="nnzs-tip">{$vo.push.last_time|date='m-d H:i:s',###}{if condition="$vo.event neq ''"} 事件：<span {if condition="$vo.event eq 'error'"}class="nnzs-text-err"{/if}>{$vo.event|htmlspecialchars} {$vo.event_msg|htmlspecialchars}</span>{/if}</div>
+                        {else}-{/if}
+                    </td>
+                    <td>
+                        {if condition="$vo.onboard"}
+                        <div class="nnzs-rsync-actions">
+                            <button type="button" class="nnzs-rsync-btn nnzs-rsync-start nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'start','h'=>24,'from_code'=>$vo['from_code']])}" confirm="开始异步采集最近 24 小时更新？">采集当天</button>
+                            <button type="button" class="nnzs-rsync-btn nnzs-rsync-all nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'start','h'=>0,'from_code'=>$vo['from_code']])}" confirm="开始异步采集全部数据（耗时较长）？">采集全部</button>
+                            <button type="button" class="nnzs-rsync-btn nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'restart','h'=>0,'from_code'=>$vo['from_code']])}" confirm="从上次中断处继续？">继续</button>
+                            <button type="button" class="nnzs-rsync-btn nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'status','from_code'=>$vo['from_code']])}" confirm="刷新该任务状态？">状态</button>
+                            <button type="button" class="nnzs-rsync-btn nnzs-rsync-restart nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'restart','h'=>0,'full'=>1,'from_code'=>$vo['from_code']])}" confirm="从第 1 页全量重新采集？">全量重采</button>
+                            <button type="button" class="nnzs-rsync-btn nnzs-rsync-stop nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'stop','from_code'=>$vo['from_code']])}" confirm="停止该任务？">停止</button>
+                        </div>
+                        {else}<a class="nnzs-rsync-btn" href="{:nnzs_url('nnzs/resource')}">去接入</a>{/if}
+                    </td>
+                </tr>
+                {/volist}
+                {if condition="empty($rows)"}<tr><td colspan="5" align="center" class="nnzs-tip">助手服务端暂无资源数据</td></tr>{/if}
+                </tbody>
+            </table>
+            </div>
+        </div>
     </div>
 </div>
 {include file="$nnzs_public_foot" /}
+<script>
+(function(){
+    var snapUrl = {:json_encode(nnzs_url('nnzs/rsyncsnapshot'))};
+    var token = {:json_encode(nnzs_csrf_token())};
+    var pollBox = document.getElementById('nnzsAutoPoll');
+    var pollStatus = document.getElementById('nnzsPollStatus');
+    var timer = null, busy = false;
+    function esc(s){ var d = document.createElement('span'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+    function pollOnce(){
+        if (busy) { return; }
+        busy = true;
+        $.post(snapUrl, { __token__: token, remote: '1' }, function(res){
+            if (res.code != 1 || !res.data || !res.data.items) { return; }
+            var items = res.data.items;
+            Object.keys(items).forEach(function(fc){
+                var row = document.querySelector('tr[data-rsync-from="' + fc.replace(/"/g, '\\"') + '"]');
+                if (!row) { return; }
+                var it = items[fc];
+                var rc = row.querySelector('[data-col="remote"]');
+                if (rc && (it.label || it.total > 0 || it.progress > 0)) {
+                    rc.innerHTML = '<div><strong>' + esc(it.label || it.status || '运行中') + '</strong> · ' + it.progress + ' / ' + it.total + ' 页（' + it.percent + '%），失败 ' + it.fail + '</div>'
+                        + '<div class="nnzs-rsync-bar-wrap" aria-hidden="true"><div class="nnzs-rsync-bar" style="width:' + it.percent + '%"></div></div>'
+                        + (it.last_error ? '<div class="nnzs-text-err">' + esc(it.last_error) + '</div>' : '')
+                        + (it.remote_time ? '<div class="nnzs-tip">' + esc(it.remote_time) + '</div>' : '');
+                }
+                var pc = row.querySelector('[data-col="push"]');
+                if (pc && it.push && it.push.last_time) {
+                    var p = it.push;
+                    pc.innerHTML = '页 ' + p.last_page + '/' + p.pagecount + '；收到 ' + p.received + '，新增 ' + p.inserted + '，更新 ' + p.updated + '，跳过 ' + p.skipped + '，失败 ' + p.failed
+                        + (p.last_error ? '<div class="nnzs-text-err">' + esc(p.last_error) + '</div>' : '')
+                        + '<div class="nnzs-tip">' + esc(p.last_time) + (it.event ? ' 事件：' + esc(it.event + ' ' + it.event_msg) : '') + '</div>';
+                }
+            });
+            if (pollStatus) {
+                var now = new Date();
+                var hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0'), ss = String(now.getSeconds()).padStart(2, '0');
+                pollStatus.textContent = '已自动刷新（' + hh + ':' + mm + ':' + ss + '）';
+            }
+        }, 'json').always(function(){ busy = false; });
+    }
+    if (pollBox) {
+        pollBox.addEventListener('change', function(){
+            if (timer) { clearInterval(timer); timer = null; }
+            if (pollBox.checked) {
+                pollOnce();
+                timer = setInterval(pollOnce, 10000);
+            }
+        });
+    }
+    var btn = document.getElementById('nnzsCopyHbBtn');
+    if (btn) {
+        var hbKey = {:json_encode($auth_key ?? '')};
+        var hbUrl = {:json_encode($heartbeat_url ?? '')};
+        function sq(s){ return "'" + String(s || '').replace(/'/g, "'\"'\"'") + "'"; }
+        btn.addEventListener('click', function(){
+            var script = '#!/bin/bash\ncurl -fsSL --max-time 30 -H ' + sq('X-Nnzs-Token: ' + hbKey) + ' ' + sq(hbUrl) + '\necho ""\n';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(script).then(function(){ layui.layer.msg('已复制宝塔心跳 Shell 脚本（含 X-Nnzs-Token）'); });
+            } else {
+                var ta = document.createElement('textarea'); ta.value = script; document.body.appendChild(ta); ta.select();
+                try { document.execCommand('copy'); layui.layer.msg('已复制宝塔心跳 Shell 脚本（含 X-Nnzs-Token）'); } catch (e) {}
+                document.body.removeChild(ta);
+            }
+        });
+    }
+})();
+</script>
 </body>
 </html>

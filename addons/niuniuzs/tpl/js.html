@@ -1,5 +1,5 @@
 <script>
-/* 牛牛助手：带二次确认的表单提交（危险操作），返回 JSON {code,msg,url} */
+/* 牛牛助手：带二次确认的表单与按钮提交，返回 JSON {code,msg,url} */
 layui.use(['form','layer'], function(){
     var form = layui.form, layer = layui.layer;
     $(document).on('click', '.nnzs-ajax', function(e){
@@ -8,27 +8,37 @@ layui.use(['form','layer'], function(){
         var go = function(){
             if (button.data('busy')) { return; }
             button.data('busy', true);
-            $.post(href, {__token__: {:json_encode(nnzs_csrf_token())}}, function(res){
-                layer.msg(res.msg || '完成', {time: 1500}, function(){
+            var loading = layer.msg('处理中，请稍候…', { time: 180000 });
+            $.post(href, { __token__: {:json_encode(nnzs_csrf_token())} }, function(res){
+                layer.close(loading);
+                layer.msg(res.msg || '完成', { time: 1800 }, function(){
                     if (res.code == 1) { location.reload(); }
                 });
-            }, 'json').fail(function(){ layer.msg('请求失败'); })
-                .always(function(){ button.data('busy', false); });
+            }, 'json').fail(function(xhr){
+                layer.close(loading);
+                var msg = (xhr.responseJSON && xhr.responseJSON.msg) ? xhr.responseJSON.msg : '请求失败，请重试';
+                layer.msg(msg, { time: 2200 });
+            }).always(function(){ button.data('busy', false); });
         };
         var tip = button.attr('confirm');
-        if (tip) { layer.confirm(tip, {title: false, closeBtn: 0}, function(i){ layer.close(i); go(); }); } else { go(); }
+        if (tip) { layer.confirm(tip, { title: false, closeBtn: 0 }, function(i){ layer.close(i); go(); }); } else { go(); }
     });
     form.on('submit(nnzsSubmit)', function(data){
         var f = $(data.form), tip = f.attr('data-confirm');
         var go = function(){
-            layer.msg('数据提交中...', {time: 500000});
+            var loading = layer.msg('数据提交中…', { time: 180000 });
             $.post(f.attr('action'), f.serialize(), function(res){
-                layer.msg(res.msg || '完成', {time: 1500}, function(){
+                layer.close(loading);
+                layer.msg(res.msg || '完成', { time: 1800 }, function(){
                     if (res.code == 1 && f.attr('data-reload') !== 'no') { location.reload(); }
                 });
-            }, 'json').fail(function(){ layer.msg('请求失败'); });
+            }, 'json').fail(function(xhr){
+                layer.close(loading);
+                var msg = (xhr.responseJSON && xhr.responseJSON.msg) ? xhr.responseJSON.msg : '请求失败，请重试';
+                layer.msg(msg, { time: 2200 });
+            });
         };
-        if (tip) { layer.confirm(tip, {title: false, closeBtn: 0}, function(i){ layer.close(i); go(); }); } else { go(); }
+        if (tip) { layer.confirm(tip, { title: false, closeBtn: 0 }, function(i){ layer.close(i); go(); }); } else { go(); }
         return false;
     });
 });

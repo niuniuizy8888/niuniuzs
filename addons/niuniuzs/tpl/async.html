@@ -1,6 +1,6 @@
-<div id="nnzs-async-panel" style="display:none;padding:22px">
-    <blockquote class="layui-elem-quote">云端需要访问本站并回调入库，请先完成登记并确认站点支持公网访问。本机地址无法接收云端回调。</blockquote>
-    <p style="margin:14px 0">按已保存的分类绑定采集。暂停和停止会保留断点，可点击「继续」恢复采集。</p>
+<div id="nnzs-async-panel" style="display:none;padding:20px 22px;background:var(--nnzs-card-bg);color:var(--nnzs-text)">
+    <blockquote class="layui-elem-quote" style="background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border);border-left:4px solid var(--nnzs-accent);border-radius:8px;color:var(--nnzs-text);margin-bottom:14px">云端需要访问本站并回调入库，请先完成登记并确认站点支持公网访问。本机地址无法接收云端回调。</blockquote>
+    <p class="nnzs-tip" style="margin:0 0 14px">按已保存的分类绑定采集。暂停和停止会保留断点，可点击「继续」恢复采集。</p>
     <div id="nnzs-async-actions" style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-async-op="register">登记站点</button>
         <button type="button" class="layui-btn layui-btn-sm" data-async-op="start">启动</button>
@@ -10,18 +10,20 @@
         <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" data-async-op="restart">重新采集</button>
         <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" data-async-op="status">查看进度</button>
     </div>
-    <div id="nnzs-async-result" role="status" style="margin-top:18px"></div>
-    <div id="nnzs-async-progress" style="margin-top:12px;line-height:1.8"></div>
+    <div id="nnzs-async-box" style="margin-top:16px;padding:12px 14px;border-radius:8px;background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border);min-height:66px">
+        <div id="nnzs-async-result" role="status" style="font-weight:700;color:var(--nnzs-text)">等待操作…</div>
+        <div id="nnzs-async-progress" style="margin-top:6px;line-height:1.7;color:var(--nnzs-text-muted);font-variant-numeric:tabular-nums"></div>
+    </div>
 </div>
 <script>
 layui.use('layer',function(){
     var layer=layui.layer,panel=$('#nnzs-async-panel'),source='',busy=false;
-    $(document).on('click','.nnzs-open-async',function(){source=$(this).attr('data-code');$('#nnzs-async-result,#nnzs-async-progress').text('');layer.open({type:1,title:$('<span>').text($(this).attr('data-name')+' · 云端异步采集').html(),area:[Math.min(760,window.innerWidth-30)+'px','430px'],content:panel,cancel:function(){return !busy;}});});
+    $(document).on('click','.nnzs-open-async',function(){source=$(this).attr('data-code');$('#nnzs-async-result').text('等待操作…').css('color','#1F2D28');$('#nnzs-async-progress').text('');layer.open({ type:1,title:$('<span>').text($(this).attr('data-name')+' · 云端异步采集').html(),area:[Math.min(760,window.innerWidth-30)+'px','430px'],content:panel,cancel:function(){return !busy;} });});
     $('#nnzs-async-actions').on('click','button',function(){
         if(busy)return;var op=$(this).attr('data-async-op'),label=$(this).text();
-        function go(){busy=true;$('#nnzs-async-actions button').prop('disabled',true);$('#nnzs-async-result').text('正在'+label+'…');$('#nnzs-async-progress').text('');
+        function go(){busy=true;$('#nnzs-async-actions button').prop('disabled',true);$('#nnzs-async-result').text('正在'+label+'…').css('color','#1F2D28');$('#nnzs-async-progress').text('');
             // 对象首字段前保留空格，兼容官方模板引擎。
-            $.ajax({ url:{:json_encode(url('nnzs/asyncaction'))},type:'POST',dataType:'json',data:{op:op,from_code:source,__token__:{:json_encode(nnzs_csrf_token())}}}).done(function(r){$('#nnzs-async-result').text(r.msg||'操作完成').css('color',r.code==1?'#158565':'#b32d20');var task=r.data&&r.data.task;if(r.code==1&&task){$('#nnzs-async-progress').text('状态：'+task.label+' · 已完成 '+task.progress+' / '+task.total+' 页 · 剩余 '+task.remaining+' 页 · 失败 '+task.fail+' 页'+(task.last_error?' · '+task.last_error:''));}}).fail(function(r){$('#nnzs-async-result').text(r.responseJSON&&r.responseJSON.msg||'请求失败，请重试');}).always(function(){busy=false;$('#nnzs-async-actions button').prop('disabled',false);});
+            $.ajax({ url:{:json_encode(nnzs_url('nnzs/asyncaction'))},type:'POST',dataType:'json',data:{ op:op,from_code:source,__token__:{:json_encode(nnzs_csrf_token())} } }).done(function(r){$('#nnzs-async-result').text(r.msg||'操作完成').css('color',r.code==1?'#16735B':'#B42318');var task=r.data&&r.data.task;if(r.code==1&&task){$('#nnzs-async-progress').text('状态：'+task.label+' · 已完成 '+task.progress+' / '+task.total+' 页 · 剩余 '+task.remaining+' 页 · 失败 '+task.fail+' 页'+(task.last_error?' · '+task.last_error:''));}}).fail(function(r){$('#nnzs-async-result').text(r.responseJSON&&r.responseJSON.msg||'请求失败，请重试').css('color','#B42318');}).always(function(){busy=false;$('#nnzs-async-actions button').prop('disabled',false);});
         }
         if(op==='restart'){layer.confirm('从第 1 页重新采集该资源的全部数据？',function(i){layer.close(i);go();});}else{go();}
     });

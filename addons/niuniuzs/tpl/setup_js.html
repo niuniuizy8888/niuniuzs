@@ -1,21 +1,22 @@
 <script>
 (function(){
     var root=document.getElementById('nnzs-wizard'),content=document.getElementById('nnzs-wizard-content'),error=document.getElementById('nnzs-wizard-error'),next=document.getElementById('nnzs-wizard-next'),back=document.getElementById('nnzs-wizard-back'),counter=document.getElementById('nnzs-wizard-count');
-    var state={step:1,kind:root.dataset.kind,key:root.dataset.key,selected:Object.create(null),targets:Object.create(null),player:'keep',playerName:'',run:'save'},busy=false,saved=false;
-    var token={:json_encode(nnzs_csrf_token())},resourceUrl={:json_encode(url('nnzs/resource'))};
+    var state={ step:1,kind:root.dataset.kind,key:root.dataset.key,selected:Object.create(null),targets:Object.create(null),player:'keep',playerName:'',run:'save' },busy=false,saved=false;
+    var token={:json_encode(nnzs_csrf_token())},resourceUrl={:json_encode(nnzs_url('nnzs/resource'))};
     var sourceField=document.getElementById('nnzs-category-source-field'),sourcePicker=document.getElementById('nnzs-category-source'),previewVersion=0;
     function esc(v){var el=document.createElement('span');el.textContent=String(v==null?'':v);return el.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
     function fail(msg){error.textContent=msg;error.hidden=false;}
     // 对象首字段前保留空格，避免官方模板引擎把它识别为 URL 标签。
-    function request(url,data){data.__token__=token;return new Promise(function(resolve,reject){$.ajax({ url:url,type:'POST',data:data,dataType:'json'}).done(function(r){if(r.code==1)resolve(r.data);else reject(Error(r.msg||'操作失败'));}).fail(function(r){reject(Error(r.responseJSON&&r.responseJSON.msg||'请求失败，请重试'));});});}
+    function request(url,data){data.__token__=token;return new Promise(function(resolve,reject){$.ajax({ url:url,type:'POST',data:data,dataType:'json' }).done(function(r){if(r.code==1)resolve(r.data);else reject(Error(r.msg||'操作失败'));}).fail(function(r){reject(Error(r.responseJSON&&r.responseJSON.msg||'请求失败，请重试'));});});}
     function categoryLabel(row){return row.parent_name ? row.parent_name+' › '+row.name : row.name;}
     function chosen(){return state.data.rows.filter(function(r){return state.selected[r.id];});}
     function updateCount(){counter.textContent='已选择 '+chosen().length+' / '+state.data.rows.length+' 个分类';}
-    function drawRows(q){document.getElementById('nnzs-wizard-rows').innerHTML=state.data.rows.filter(function(r){return categoryLabel(r).toLowerCase().indexOf(q.toLowerCase())>=0;}).map(function(r){return '<tr><td><input type="checkbox" aria-label="选择 '+esc(r.name)+'" data-pick="'+r.id+'" '+(state.selected[r.id]?'checked':'')+'></td><td>'+esc(categoryLabel(r))+'</td><td>'+esc(r.status)+'</td><td><select aria-label="'+esc(r.name)+' 的目标分类" data-target="'+r.id+'" '+(!state.selected[r.id]?'disabled':'')+'><option value="create" '+(state.targets[r.id]==='create'?'selected':'')+'>＋ 新建此分类</option>'+state.data.local.map(function(c){return '<option value="'+c.type_id+'" '+(state.targets[r.id]===String(c.type_id)?'selected':'')+'>'+esc(c.type_name)+'</option>';}).join('')+'</select></td></tr>';}).join('')||'<tr><td colspan="4">没有符合条件的分类</td></tr>';}
+    function syncSteps(){root.querySelectorAll('[data-step]').forEach(function(el){var s=Number(el.dataset.step);el.classList.toggle('active',s===state.step);el.classList.toggle('is-done',s<state.step);});}
+    function drawRows(q){document.getElementById('nnzs-wizard-rows').innerHTML=state.data.rows.filter(function(r){return categoryLabel(r).toLowerCase().indexOf(q.toLowerCase())>=0;}).map(function(r){return '<tr><td><input type="checkbox" aria-label="选择 '+esc(r.name)+'" data-pick="'+r.id+'" '+(state.selected[r.id]?'checked':'')+'></td><td>'+esc(categoryLabel(r))+'</td><td>'+esc(r.status)+'</td><td><select aria-label="'+esc(r.name)+' 的目标分类" data-target="'+r.id+'" '+(!state.selected[r.id]?'disabled':'')+'><option value="create" '+(state.targets[r.id]==='create'?'selected':'')+'>＋ 新建此分类</option>'+state.data.local.map(function(c){return '<option value="'+c.type_id+'" '+(state.targets[r.id]===String(c.type_id)?'selected':'')+'>'+esc(c.type_name)+'</option>';}).join('')+'</select></td></tr>';}).join('')||'<tr><td colspan="4" align="center" class="nnzs-tip">没有符合条件的分类</td></tr>';}
     function render(){
         if(sourceField)sourceField.hidden=state.step!==1;
         error.hidden=true;back.hidden=state.step===1;next.disabled=false;next.textContent=state.step===3?'确认保存':'下一步';
-        root.querySelectorAll('[data-step]').forEach(function(el){el.classList.toggle('active',Number(el.dataset.step)===state.step);});updateCount();
+        syncSteps();updateCount();
         if(state.step===1){
             var configuring=state.kind==='source';
             var note=configuring?'勾选要采集的分类，可绑定已有分类或新建。确认后将解除该来源未勾选分类的原有绑定。':'勾选要导入的分类，核对对应的本地分类后再确认保存。';
@@ -23,14 +24,15 @@
             if(configuring && state.data.hierarchical)hint+='只有勾选的分类会绑定采集。';
             content.innerHTML='<div class="nnzs-wizard-note">'+note+'</div>'+
                 '<div class="nnzs-wizard-toolbar"><input class="layui-input" id="nnzs-category-search" placeholder="搜索分类"><button class="layui-btn layui-btn-sm" data-bulk="all">全选</button><button class="layui-btn layui-btn-sm layui-btn-primary" data-bulk="none">取消全选</button><button class="layui-btn layui-btn-sm layui-btn-primary" data-bulk="matched">仅选已匹配</button></div>'+
-                '<div class="nnzs-wizard-table"><table class="layui-table"><thead><tr><th>选择</th><th>来源分类</th><th>状态</th><th>本地目标分类</th></tr></thead><tbody id="nnzs-wizard-rows"></tbody></table></div><p class="nnzs-tip">'+hint+'</p>';
+                '<div class="nnzs-wizard-table"><table class="layui-table" lay-size="sm"><thead><tr><th width="56">选择</th><th>来源分类</th><th width="120">状态</th><th>本地目标分类</th></tr></thead><tbody id="nnzs-wizard-rows"></tbody></table></div><p class="nnzs-tip" style="margin-top:10px">'+hint+'</p>';
             drawRows('');
         }else if(state.step===2){
-            if(state.kind==='template'){content.innerHTML='<h3>分类导入设置</h3><div class="nnzs-wizard-note" style="margin-top:16px">本次导入 '+chosen().length+' 个分类；复用已有视频分类，只新建缺少的分类。不会清空分类或删除内容。</div><p style="margin-top:16px">下一步可查看完整清单，确认后保存。</p>';return;}
-            content.innerHTML='<h3>播放器与采集方式</h3><label style="display:block;margin:18px 0 8px" for="nnzs-player-name">播放器显示名称（前台线路名）</label><input class="layui-input" id="nnzs-player-name" maxlength="100" value="'+esc(state.playerName)+'" placeholder="例如：高速线路1"><label class="nnzs-wizard-option"><input type="radio" name="nnzs-player" value="keep" '+(state.player==='keep'?'checked':'')+'>'+(state.data.has_player?'保留现有播放器和解析设置':'使用站内 DPlayer')+'</label><label class="nnzs-wizard-option"><input type="radio" name="nnzs-player" value="official" '+(state.player==='official'?'checked':'')+' '+(!state.data.official_player?'disabled':'')+'>使用资源站官方播放器'+(!state.data.official_player?'（该资源未提供）':'（替换此来源的播放器设置）')+'</label><label style="display:block;margin:20px 0 10px" for="nnzs-run">保存完成后</label><select id="nnzs-run"><option value="save">仅保存配置，稍后采集</option><option value="day">采集今日更新</option><option value="all">采集全部内容</option><option value="async_all">打开云端异步采集</option></select><p class="nnzs-tip" style="margin-top:10px">云端异步采集需要本站可被公网访问，云端才能回调入库；本机地址无法使用。定时任务可在资源列表中单独添加。</p>';document.getElementById('nnzs-run').value=state.run;
+            if(state.kind==='template'){content.innerHTML='<h3 style="font-size:1rem;font-weight:700">分类导入设置</h3><div class="nnzs-wizard-note" style="margin-top:12px">本次导入 '+chosen().length+' 个分类；复用已有视频分类，只新建缺少的分类。不会清空分类或删除内容。</div><p class="nnzs-tip" style="margin-top:12px">下一步可查看完整清单，确认后保存。</p>';return;}
+            content.innerHTML='<h3 style="font-size:1rem;font-weight:700">播放器与采集方式</h3><label style="display:block;font-weight:600;margin:14px 0 8px" for="nnzs-player-name">播放器显示名称（前台线路名）</label><input class="layui-input" id="nnzs-player-name" maxlength="100" value="'+esc(state.playerName)+'" placeholder="例如：高速线路1"><label class="nnzs-wizard-option"><input type="radio" name="nnzs-player" value="keep" '+(state.player==='keep'?'checked':'')+'>'+(state.data.has_player?'保留现有播放器和解析设置':'使用站内 DPlayer')+'</label><label class="nnzs-wizard-option"><input type="radio" name="nnzs-player" value="official" '+(state.player==='official'?'checked':'')+' '+(!state.data.official_player?'disabled':'')+'>使用资源站官方播放器'+(!state.data.official_player?'（该资源未提供）':'（替换此来源的播放器设置）')+'</label><label style="display:block;font-weight:600;margin:18px 0 8px" for="nnzs-run">保存完成后</label><select id="nnzs-run"><option value="save">仅保存配置，稍后采集</option><option value="day">采集今日更新</option><option value="all">采集全部内容</option><option value="async_all">打开云端异步采集</option></select><p class="nnzs-tip" style="margin-top:10px">云端异步采集需要本站可被公网访问，云端才能回调入库；本机地址无法使用。定时任务可在资源列表中单独添加。</p>';document.getElementById('nnzs-run').value=state.run;
         }else{
             var list=chosen(),creates=list.filter(function(r){return state.targets[r.id]==='create';}).length;
-            content.innerHTML='<h3>确认保存 '+esc(state.data.name)+'</h3><div class="nnzs-wizard-note" style="margin:16px 0">选择 '+list.length+' 个分类 · 选择新建 '+creates+' 个 · 复用 '+(list.length-creates)+' 个 · 跳过 '+(state.data.rows.length-list.length)+' 个'+(state.data.hierarchical?'。保存时补齐新建子类所需的上级。':'')+(state.kind==='source'?'<br>前台线路名：'+esc(state.playerName)+'<br>播放器：'+(state.player==='official'?'资源站官方播放器':'保留现有 / 站内播放器')+'<br>完成后：'+esc({save:'仅保存配置',day:'采集今日更新',all:'采集全部内容',async_all:'打开云端异步采集'}[state.run]):'')+'</div><div class="nnzs-wizard-table"><table class="layui-table"><thead><tr><th>选中的分类</th><th>执行操作</th></tr></thead><tbody>'+list.map(function(r){var target=state.targets[r.id],local=state.data.local.find(function(c){return String(c.type_id)===target;});return '<tr><td>'+esc(categoryLabel(r))+'</td><td>'+esc(target==='create'?'新建（同名存在则复用）':'绑定 / 复用：'+(local?local.type_name:''))+'</td></tr>';}).join('')+'</tbody></table></div>';
+            var runMap={ save:'仅保存配置',day:'采集今日更新',all:'采集全部内容',async_all:'打开云端异步采集' };
+            content.innerHTML='<h3 style="font-size:1rem;font-weight:700">确认保存 '+esc(state.data.name)+'</h3><div class="nnzs-wizard-note" style="margin:12px 0">选择 '+list.length+' 个分类 · 选择新建 '+creates+' 个 · 复用 '+(list.length-creates)+' 个 · 跳过 '+(state.data.rows.length-list.length)+' 个'+(state.data.hierarchical?'。保存时补齐新建子类所需的上级。':'')+(state.kind==='source'?'<br>前台线路名：'+esc(state.playerName)+'<br>播放器：'+(state.player==='official'?'资源站官方播放器':'保留现有 / 站内播放器')+'<br>完成后：'+esc(runMap[state.run]):'')+'</div><div class="nnzs-wizard-table"><table class="layui-table" lay-size="sm"><thead><tr><th>选中的分类</th><th>执行操作</th></tr></thead><tbody>'+list.map(function(r){var target=state.targets[r.id],local=state.data.local.find(function(c){return String(c.type_id)===target;});return '<tr><td>'+esc(categoryLabel(r))+'</td><td>'+esc(target==='create'?'新建（同名存在则复用）':'绑定 / 复用：'+(local?local.type_name:''))+'</td></tr>';}).join('')+'</tbody></table></div>';
         }
     }
     content.addEventListener('input',function(e){if(e.target.id==='nnzs-category-search')drawRows(e.target.value);if(e.target.id==='nnzs-player-name')state.playerName=e.target.value;});
@@ -44,13 +46,13 @@
         if(state.step<3){state.step++;render();return;}
         busy=true;next.disabled=back.disabled=true;error.hidden=true;next.textContent='正在保存…';
         var choices=Object.create(null);chosen().forEach(function(r){choices[r.id]=state.targets[r.id];});
-        request({:json_encode(url('nnzs/setupapply'))},{plan:state.data.plan,choices:JSON.stringify(choices),player:state.player,player_name:state.playerName.trim(),run:state.run}).then(function(result){
-            saved=true;state.step=4;root.querySelectorAll('[data-step]').forEach(function(el){el.classList.toggle('active',Number(el.dataset.step)===4);});back.hidden=true;next.textContent='返回资源推荐';
+        request({:json_encode(nnzs_url('nnzs/setupapply'))},{ plan:state.data.plan,choices:JSON.stringify(choices),player:state.player,player_name:state.playerName.trim(),run:state.run }).then(function(result){
+            saved=true;state.step=4;syncSteps();back.hidden=true;next.textContent='返回资源推荐';
             if(state.kind==='template'){
-                content.innerHTML='<h2 style="color:#169975">分类导入完成</h2><p style="margin:16px 0">已处理 '+chosen().length+' 个选中分类，本次新建 '+result.created+' 个分类。</p>';
+                content.innerHTML='<div class="nnzs-wizard-note" style="margin:10px 0"><h2 style="color:#16735B;font-size:1.125rem;font-weight:700;margin-bottom:6px">分类导入完成</h2><p>已处理 '+chosen().length+' 个选中分类，本次新建 '+result.created+' 个分类。</p></div>';
                 return;
             }
-            content.innerHTML='<div style="padding:20px 0"><h2 style="color:#169975">设置已完成</h2><p style="margin:16px 0">新建 '+result.created+' 个分类 · 绑定 '+result.bound+' 个 · 跳过 '+result.skipped+' 个</p>'+(result.next?'<a class="layui-btn" href="'+esc(result.next)+'">开始'+(result.run==='day'?'今日':'全部')+'采集</a>':(result.run==='async_all'?'<button type="button" class="layui-btn layui-btn-normal nnzs-open-async" data-code="'+esc(result.key)+'" data-name="'+esc(state.data.name)+'">打开云端异步采集</button>':'<p>配置已保存，可以返回资源推荐继续操作。</p>'))+'</div>';
+            content.innerHTML='<div class="nnzs-wizard-note" style="margin:10px 0"><h2 style="color:#16735B;font-size:1.125rem;font-weight:700;margin-bottom:8px">设置已完成</h2><p style="margin-bottom:14px">新建 '+result.created+' 个分类 · 绑定 '+result.bound+' 个 · 跳过 '+result.skipped+' 个</p>'+(result.next?'<a class="layui-btn" href="'+esc(result.next)+'">开始'+(result.run==='day'?'今日':'全部')+'采集</a>':(result.run==='async_all'?'<button type="button" class="layui-btn layui-btn-normal nnzs-open-async" data-code="'+esc(result.key)+'" data-name="'+esc(state.data.name)+'">打开云端异步采集</button>':'<p class="nnzs-tip">配置已保存，可以返回资源推荐继续操作。</p>'))+'</div>';
         }).catch(function(e){fail(e.message);next.textContent='重试保存';}).then(function(){busy=false;next.disabled=back.disabled=false;});
     });
     function loadPreview(){
@@ -62,7 +64,7 @@
         next.disabled=true;
         counter.textContent='';
         content.textContent='正在读取分类…';
-        request({:json_encode(url('nnzs/setuppreview'))},{kind:state.kind,key:state.key,from_code:sourcePicker?sourcePicker.value:''}).then(function(data){
+        request({:json_encode(nnzs_url('nnzs/setuppreview'))},{ kind:state.kind,key:state.key,from_code:sourcePicker?sourcePicker.value:'' }).then(function(data){
             if(version!==previewVersion)return;
             state.data=data;
             state.playerName=data.player_name||'';

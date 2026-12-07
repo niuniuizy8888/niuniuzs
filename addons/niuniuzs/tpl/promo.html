@@ -1,19 +1,33 @@
 {include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
-    <p class="nnzs-tip">以下内容来自商店，仅以外链形式展示（不嵌入第三方页面）。</p>
-    <div class="layui-row layui-col-space10">
-        {volist name="d.imgadlist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
-        <div class="layui-col-md3"><div class="layui-card"><div class="layui-card-body"><a href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a></div></div></div>
-        {/if}{/volist}
-    </div>
-    <div style="margin-top:10px">
-        {volist name="d.imglist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
-        <a class="layui-btn layui-btn-primary layui-btn-sm" href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>
-        {/if}{/volist}
-        {volist name="d.nvalist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
-        <a class="layui-btn layui-btn-primary layui-btn-sm" href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>
-        {/if}{/volist}
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>推荐与外链</span>
+            <span class="nnzs-badge-no">安全外链展示</span>
+        </div>
+        <div class="layui-card-body">
+            <p class="nnzs-tip" style="margin-bottom:14px">以下内容来自助手服务端，仅以外链形式展示（不嵌入第三方页面）。</p>
+            <div class="layui-row layui-col-space12">
+                {volist name="d.imgadlist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
+                <div class="layui-col-md3 layui-col-sm6">
+                    <div class="layui-card" style="margin-bottom:0">
+                        <div class="layui-card-body" style="padding:12px 14px">
+                            <a style="font-weight:700" href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>
+                        </div>
+                    </div>
+                </div>
+                {/if}{/volist}
+            </div>
+            <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px">
+                {volist name="d.imglist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
+                <a class="layui-btn layui-btn-primary layui-btn-sm" style="margin-left:0" href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>
+                {/if}{/volist}
+                {volist name="d.nvalist" id="vo"}{if condition="!empty($vo['url']) && mac_is_http_url($vo['url'])"}
+                <a class="layui-btn layui-btn-primary layui-btn-sm" style="margin-left:0" href="{$vo.url|htmlspecialchars}" target="_blank" rel="noopener noreferrer nofollow">{$vo.name|default=''|htmlspecialchars}</a>
+                {/if}{/volist}
+            </div>
+        </div>
     </div>
 </div>
 {include file="$nnzs_public_foot" /}

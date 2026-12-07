@@ -1,36 +1,190 @@
 {include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
+    <style>
+    .nnzs-poster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:4px}
+    .nnzs-poster-card{background:var(--nnzs-card-bg);border:1px solid var(--nnzs-border);border-radius:10px;overflow:hidden;color:var(--nnzs-text);box-shadow:var(--nnzs-shadow);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+    .nnzs-poster-card:hover{transform:translateY(-2px);border-color:var(--nnzs-accent);box-shadow:var(--nnzs-shadow-hover)}
+    .nnzs-poster-thumb{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--nnzs-hover-bg);border-bottom:1px solid var(--nnzs-border)}
+    .nnzs-poster-thumb img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+    .nnzs-poster-card:hover .nnzs-poster-thumb img{transform:scale(1.03)}
+    .nnzs-poster-card .info{padding:10px 12px;font-size:.8125rem;line-height:1.5}
+    .nnzs-poster-title{display:block;font-weight:700;color:var(--nnzs-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+    .nnzs-poster-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.75rem;color:var(--nnzs-text-muted);font-variant-numeric:tabular-nums}
+    </style>
+
     <div class="layui-card nnzs-danger">
-        <div class="layui-card-header">自动海报（按豆瓣 ID 匹配本站影片）</div>
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>自动海报（按豆瓣 ID 匹配本站影片）</span>
+            <span class="nnzs-badge-ok">执行前自动备份 · 支持回滚</span>
+        </div>
         <div class="layui-card-body">
-            <p class="nnzs-tip">会覆盖匹配影片的轮播图（vod_pic_slide）并设置推荐等级（vod_level）；执行前自动备份原值。此操作需要「海报批量改库」权限。</p>
-            <form class="layui-form" method="post" action="{:url('nnzs/posterapply')}" data-confirm="将覆盖匹配影片的轮播图与推荐等级（执行前自动备份），确定？" data-reload="no" style="margin-top:10px">
+            <p class="nnzs-tip">会覆盖匹配影片的轮播图（<code>vod_pic_slide</code>）并设置推荐等级（<code>vod_level</code>）；执行前自动备份原值，可在下方随时一键回滚。</p>
+            <form class="layui-form" method="post" action="{:nnzs_url('nnzs/posterapply')}" id="nnzsPosterForm" data-confirm="将覆盖匹配影片的轮播图与推荐等级（执行前自动备份），确定？" style="margin-top:12px">
                 <input type="hidden" name="__token__" value="{:nnzs_csrf_token()}">
                 <div class="layui-form-item">
                     <label class="layui-form-label">海报类别</label>
                     <div class="layui-input-block">
                         {volist name="modes" id="m"}
-                        <input type="radio" name="mode" value="{$m.mode|htmlspecialchars}" title="{$m.label|htmlspecialchars}（{$m.count} 条，本站可匹配 {$m.match}）" {if condition="$i eq 1"}checked{/if}>
+                        <input type="radio" name="mode" lay-filter="nnzsPosterMode" value="{$m.mode|htmlspecialchars}" title="{$m.label|htmlspecialchars}（{$m.count} 条，本站可匹配 {$m.match}）" {if condition="$i eq 1"}checked{/if}>
                         {/volist}
                         {if condition="empty($modes)"}<span class="nnzs-tip">助手服务端暂无海报数据</span>{/if}
                     </div>
                 </div>
                 <div class="layui-form-item">
-                    <label class="layui-form-label">推荐等级</label>
+                    <label class="layui-form-label" for="nnzs-poster-levl">推荐等级</label>
                     <div class="layui-input-inline" style="width:120px">
-                        <select name="levl">{for start="0" end="10"}<option value="{$i}" {if condition="$i eq 9"}selected{/if}>{$i}</option>{/for}</select>
+                        <select id="nnzs-poster-levl" name="levl" lay-filter="nnzsPosterLevl">{for start="0" end="10"}<option value="{$i}" {if condition="$i eq 9"}selected{/if}>{$i}</option>{/for}</select>
                     </div>
                 </div>
                 <div class="layui-form-item">
-                    <div class="layui-input-block">
-                        <button class="layui-btn layui-btn-danger" lay-submit lay-filter="nnzsSubmit" {if condition="empty($modes)"}disabled{/if}>立即更新</button>
+                    <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:8px">
+                        <button class="layui-btn layui-btn-danger" lay-submit lay-filter="nnzsSubmit" {if condition="empty($modes)"}disabled{/if}>立即更新海报</button>
+                        <button type="button" class="layui-btn layui-btn-primary" id="nnzsPosterPreviewBtn" {if condition="empty($modes)"}disabled{/if}>刷新命中预览</button>
                     </div>
                 </div>
             </form>
+
+            <div class="nnzs-cron-box">
+                <div class="nnzs-cron-head">
+                    <div class="nnzs-cron-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span>定时自动更新海报 · 宝塔 Shell 脚本（内置 X-Nnzs-Token）</span>
+                    </div>
+                    <span class="nnzs-badge-ok">每日自动同步轮播图</span>
+                </div>
+                <div class="nnzs-cron-row">
+                    <label for="nnzs-poster-origin">本站访问地址</label>
+                    <input id="nnzs-poster-origin" type="text" class="layui-input" value="{$site_base|htmlspecialchars}" placeholder="https://www.yourdomain.com">
+                    <button type="button" class="layui-btn layui-btn-sm" id="nnzsCopyPosterSh">一键复制宝塔脚本</button>
+                    <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="nnzsDownPosterSh">下载 .sh</button>
+                </div>
+                <div class="nnzs-terminal">
+                    <div class="nnzs-terminal-bar">
+                        <span class="nnzs-terminal-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span>nnzs-poster.sh</span>
+                    </div>
+                    <textarea id="nnzs-poster-script" class="nnzs-cron-code" readonly spellcheck="false" aria-label="宝塔定时更新海报脚本"></textarea>
+                </div>
+                <ol class="nnzs-baota-steps">
+                    <li>在上方选择需要同步的<strong>海报类别</strong>与<strong>推荐等级</strong>，脚本会自动更新对应参数并内置 <code>X-Nnzs-Token</code>。</li>
+                    <li>登录 <strong>宝塔面板</strong> → 左侧进入 <strong>计划任务</strong> → 任务类型选择 <strong>Shell脚本</strong>，执行周期建议设为 <strong>每天 1 次</strong>。</li>
+                    <li>点击 <strong>一键复制宝塔脚本</strong> 粘贴到「脚本内容」框并保存，点击「执行」查看日志确认同步成功。</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>命中影片预览</span>
+            <span class="nnzs-badge-no">最多显示 12 部</span>
+        </div>
+        <div class="layui-card-body">
+            <div id="nnzsPosterPreviewGrid" class="nnzs-poster-grid" aria-live="polite">
+                {volist name="previews" id="p"}
+                <div class="nnzs-poster-card">
+                    <div class="nnzs-poster-thumb">
+                        <img src="{$p.new_pic|htmlspecialchars}" alt="{$p.vod_name|htmlspecialchars}" referrerpolicy="no-referrer" loading="lazy">
+                    </div>
+                    <div class="info">
+                        <strong class="nnzs-poster-title" title="{$p.vod_name|htmlspecialchars}">{$p.vod_name|htmlspecialchars}</strong>
+                        <div class="nnzs-poster-meta">
+                            <span>豆瓣 ID：{$p.vod_douban_id}</span>
+                            <span class="nnzs-badge-ok">推荐 {$p.vod_level}</span>
+                        </div>
+                    </div>
+                </div>
+                {/volist}
+                {if condition="empty($previews)"}<p class="nnzs-tip">当前海报类别暂无可匹配的本站影片（需影片已写入豆瓣 ID）。</p>{/if}
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot"></span>最近海报备份（支持一键回滚）</span>
+        </div>
+        <div class="layui-card-body">
+            <div class="nnzs-table-wrap">
+            <table class="layui-table" lay-size="sm">
+                <thead><tr><th scope="col">备份文件</th><th scope="col" width="96">大小</th><th scope="col" width="160">时间</th><th scope="col" width="96">操作</th></tr></thead>
+                <tbody>
+                {volist name="backups" id="b"}
+                <tr>
+                    <td><code>{$b.name|htmlspecialchars}</code></td>
+                    <td style="font-variant-numeric:tabular-nums">{$b.size} B</td>
+                    <td style="font-variant-numeric:tabular-nums">{$b.time|date='Y-m-d H:i:s',###}</td>
+                    <td><button type="button" class="layui-btn layui-btn-xs layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/posterrestore',['file'=>$b['name']])}" confirm="确认从备份 {$b.name|htmlspecialchars} 恢复海报与推荐等级？">回滚恢复</button></td>
+                </tr>
+                {/volist}
+                {if condition="empty($backups)"}<tr><td colspan="4" align="center" class="nnzs-tip">暂无海报备份</td></tr>{/if}
+                </tbody>
+            </table>
+            </div>
         </div>
     </div>
 </div>
 {include file="$nnzs_public_foot" /}
+<script>
+layui.use(['form', 'layer'], function(){
+    var form = layui.form, layer = layui.layer;
+    var previewUrl = {:json_encode(nnzs_url('nnzs/posterpreview'))};
+    var token = {:json_encode(nnzs_csrf_token())};
+    var authKey = {:json_encode($auth_key)};
+    var apiEntry = {:json_encode($api_entry)};
+
+    function esc(s){ var d = document.createElement('span'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+    function sq(s){ return "'" + String(s || '').replace(/'/g, "'\"'\"'") + "'"; }
+    function currentOrigin(){
+        var el = document.getElementById('nnzs-poster-origin');
+        var v = el ? $.trim(el.value) : '';
+        if (!v && window.location && window.location.origin) { v = window.location.origin; if (el) { el.value = v; } }
+        return v.replace(/\/+$/, '');
+    }
+    function buildScript(){
+        var mode = $('#nnzsPosterForm input[name="mode"]:checked').val() || 'tophb';
+        var levl = $('#nnzs-poster-levl').val() || '9';
+        var url = currentOrigin() + apiEntry + '/auto/poster?mode=' + encodeURIComponent(mode) + '&levl=' + encodeURIComponent(levl);
+        return '#!/bin/bash\n# 牛牛助手 - 定时自动更新海报脚本（宝塔计划任务 -> Shell脚本）\ncurl -fsSL --max-time 60 \\\n  -H ' + sq('X-Nnzs-Token: ' + authKey) + ' \\\n  ' + sq(url) + '\necho ""\n';
+    }
+    function syncScript(){ var t = document.getElementById('nnzs-poster-script'); if (t) { t.value = buildScript(); } }
+    function loadPreview(){
+        var mode = $('#nnzsPosterForm input[name="mode"]:checked').val() || 'tophb';
+        var grid = $('#nnzsPosterPreviewGrid');
+        grid.html('<p class="nnzs-tip">正在加载匹配预览…</p>');
+        $.post(previewUrl, { __token__: token, mode: mode }, function(res){
+            if (res.code != 1 || !res.data || !res.data.items || !res.data.items.length) {
+                grid.html('<p class="nnzs-tip">当前海报类别暂无可匹配的本站影片（需影片已写入豆瓣 ID）。</p>');
+                return;
+            }
+            grid.html(res.data.items.map(function(p){
+                return '<div class="nnzs-poster-card"><div class="nnzs-poster-thumb"><img src="' + esc(p.new_pic) + '" alt="' + esc(p.vod_name) + '" referrerpolicy="no-referrer" loading="lazy"></div><div class="info"><strong class="nnzs-poster-title" title="' + esc(p.vod_name) + '">' + esc(p.vod_name) + '</strong><div class="nnzs-poster-meta"><span>豆瓣 ID：' + esc(p.vod_douban_id) + '</span><span class="nnzs-badge-ok">推荐 ' + esc(p.vod_level) + '</span></div></div></div>';
+            }).join(''));
+        }, 'json').fail(function(){ grid.html('<p class="nnzs-text-err">预览加载失败</p>'); });
+    }
+
+    syncScript();
+    $('#nnzs-poster-origin').on('input change', syncScript);
+    form.on('radio(nnzsPosterMode)', function(){ syncScript(); loadPreview(); });
+    form.on('select(nnzsPosterLevl)', syncScript);
+    $('#nnzsPosterPreviewBtn').on('click', loadPreview);
+    $('#nnzsCopyPosterSh').on('click', function(){
+        var text = buildScript();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){ layer.msg('已复制宝塔海报定时脚本（含 X-Nnzs-Token）'); });
+        } else {
+            var ta = document.getElementById('nnzs-poster-script'); ta.select();
+            try { document.execCommand('copy'); layer.msg('已复制宝塔海报定时脚本'); } catch (e) {}
+        }
+    });
+    $('#nnzsDownPosterSh').on('click', function(){
+        var blob = new Blob([buildScript()], { type: 'text/x-shellscript;charset=utf-8' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'nnzs-poster.sh';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+    });
+});
+</script>
 </body>
 </html>

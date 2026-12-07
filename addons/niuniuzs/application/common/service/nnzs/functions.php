@@ -165,3 +165,19 @@ if (!function_exists('nnzs_csrf_check')) {
         return hash_equals(nnzs_csrf_token(), $token);
     }
 }
+
+if (!function_exists('nnzs_url')) {
+    /** 兼容伪静态与 ?s= 模式的 URL 拼参，避免出现双问号 */
+    function nnzs_url($route, array $params = [])
+    {
+        $base = (string)url($route);
+        if (empty($params)) {
+            return $base;
+        }
+        $qs = http_build_query($params);
+        if ($qs === '') {
+            return $base;
+        }
+        return $base . (strpos($base, '?') === false ? '?' : '&') . $qs;
+    }
+}

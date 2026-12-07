@@ -1,49 +1,175 @@
 {include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
+    <style>
+    .nnzs-action-group{display:flex;flex-wrap:wrap;gap:8px}
+    .nnzs-action-group .layui-btn{margin-left:0}
+    .nnzs-danger-zone{margin-top:14px;padding:12px 14px;border-radius:8px;background:rgba(180,35,24,.05);border:1px dashed var(--nnzs-danger-bd)}
+    .nnzs-danger-zone-title{font-size:.75rem;font-weight:700;color:var(--nnzs-danger);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+    .nnzs-ver-banner{
+        display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+        padding:12px 14px;margin-bottom:12px;border-radius:8px;
+        background:linear-gradient(135deg var(--in-oklab),#E6F3EE,var(--nnzs-hover-bg));
+        border:1px solid var(--nnzs-border);
+    }
+    .nnzs-ver-nums{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .nnzs-ver-chip{display:inline-flex;flex-direction:column;padding:4px 10px;border-radius:7px;background:var(--nnzs-card-bg);border:1px solid var(--nnzs-border)}
+    .nnzs-ver-chip small{font-size:.72rem;color:var(--nnzs-text-muted);line-height:1.2}
+    .nnzs-ver-chip strong{font-size:1rem;color:var(--nnzs-accent-hover);font-variant-numeric:tabular-nums}
+    .nnzs-upgrade-callout{
+        margin-bottom:12px;padding:12px 14px;border-radius:8px;
+        background:var(--nnzs-warn-bg);border:1px solid var(--nnzs-warn-bd);
+    }
+    .nnzs-changelog{
+        margin-top:12px;padding:12px 14px;border-radius:8px;
+        background:var(--nnzs-hover-bg);border:1px solid var(--nnzs-border);
+        color:var(--nnzs-text);font-size:.8125rem;line-height:1.75;
+    }
+    .nnzs-changelog p{margin:3px 0}
+    </style>
+
     {if condition="!$d.online"}
     <blockquote class="layui-elem-quote nnzs-danger">助手服务端暂不可达（{$store_url|htmlspecialchars}），以下数据可能为空。可在「助手设置」检查地址，或稍后点击「刷新数据」。</blockquote>
     {/if}
+    {if condition="!empty($inrule) && $inrule.risk"}
+    <blockquote class="layui-elem-quote" style="border-left-color:var(--nnzs-warn);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <span><span class="nnzs-badge-warn" style="margin-right:6px">判重提醒</span>当前视频采集入库判重规则为 <code>{$inrule.inrule|default='空'|htmlspecialchars}</code>（未勾选「片名」），演员/导演为空时不同影片可能被合并覆盖。</span>
+        <button type="button" class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/fixinrule')}" confirm="将视频入库判重规则修改为「片名 + 分类」（,a,b），避免不同影片被误合并，确定？">一键设为按片名+分类判重</button>
+    </blockquote>
+    {/if}
 
-    <div class="layui-row layui-col-space10 nnzs-stat">
-        <div class="layui-col-md3"><div class="layui-card"><div class="layui-card-header">资源推荐</div><div class="layui-card-body">{:count($d['apilist'])}</div></div></div>
-        <div class="layui-col-md3"><div class="layui-card"><div class="layui-card-header">本站采集接口</div><div class="layui-card-body">{$stat.collect}</div></div></div>
-        <div class="layui-col-md3"><div class="layui-card"><div class="layui-card-header">本站分类</div><div class="layui-card-body">{$stat.type}</div></div></div>
-        <div class="layui-col-md3"><div class="layui-card"><div class="layui-card-header">助手采集任务 / 备份文件</div><div class="layui-card-body">{$stat.cron} / {$stat.backup}</div></div></div>
+    <div class="layui-row layui-col-space12 nnzs-stat">
+        <div class="layui-col-md3 layui-col-sm6">
+            <div class="layui-card"><div class="layui-card-body">
+                <div><div class="nnzs-stat-label">资源推荐 / 替换规则</div><div class="nnzs-stat-val">{:count($d['apilist'])} / {$replist_count}</div></div>
+                <span class="nnzs-stat-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+            </div></div>
+        </div>
+        <div class="layui-col-md3 layui-col-sm6">
+            <div class="layui-card"><div class="layui-card-body">
+                <div><div class="nnzs-stat-label">本站采集接口</div><div class="nnzs-stat-val">{$stat.collect}</div></div>
+                <span class="nnzs-stat-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+            </div></div>
+        </div>
+        <div class="layui-col-md3 layui-col-sm6">
+            <div class="layui-card"><div class="layui-card-body">
+                <div><div class="nnzs-stat-label">本站分类总数</div><div class="nnzs-stat-val">{$stat.type}</div></div>
+                <span class="nnzs-stat-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+            </div></div>
+        </div>
+        <div class="layui-col-md3 layui-col-sm6">
+            <div class="layui-card"><div class="layui-card-body">
+                <div><div class="nnzs-stat-label">采集任务 / 备份文件</div><div class="nnzs-stat-val">{$stat.cron} / {$stat.backup}</div></div>
+                <span class="nnzs-stat-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            </div></div>
+        </div>
     </div>
 
-    <div class="layui-row layui-col-space10">
+    <div class="layui-row layui-col-space12">
         <div class="layui-col-md6">
             <div class="layui-card">
-                <div class="layui-card-header">常用操作</div>
+                <div class="layui-card-header"><span class="nnzs-head-title"><span class="nnzs-head-dot" aria-hidden="true"></span>常用快捷操作</span></div>
                 <div class="layui-card-body">
-                    <a class="layui-btn layui-btn-sm nnzs-ajax" data-href="{:url('nnzs/refresh')}" confirm="清除缓存并重新拉取助手服务端数据？">刷新数据</a>
-                    <a class="layui-btn layui-btn-sm layui-btn-normal" href="{:url('nnzs/setup',['kind'=>'template','key'=>'v'])}">导入影视分类</a>
-                    <a class="layui-btn layui-btn-sm layui-btn-normal" href="{:url('nnzs/setup',['kind'=>'template','key'=>'x'])}">导入X分类</a>
-                    <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:url('nnzs/rsyncop')}?op=reregister&back=index" confirm="向助手服务端补登记本站（启用异步采集权限）？">补登记</a>
-                    <hr>
-                    <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:url('nnzs/groups')}" confirm="游客/默认会员/VIP会员将可访问全部分类（执行前自动备份），确定？">重置会员组权限</a>
-                    <a class="layui-btn layui-btn-sm layui-btn-danger nnzs-ajax" data-href="{:url('nnzs/cleartype')}" confirm="将清空本站全部分类（执行前自动备份到 application/data/backup/nnzs/），确定？">清空全部分类</a>
-                    <p class="nnzs-tip" style="margin-top:8px">橙色/红色按钮会批量修改数据，仅向可信管理员授予插件管理权限。</p>
+                    <div class="nnzs-action-group">
+                        <a class="layui-btn layui-btn-sm nnzs-ajax" data-href="{:nnzs_url('nnzs/refresh')}" confirm="清除缓存并重新拉取助手服务端数据？">刷新服务端数据</a>
+                        <a class="layui-btn layui-btn-sm layui-btn-normal" href="{:nnzs_url('nnzs/setup',['kind'=>'template','key'=>'v'])}">导入影视分类</a>
+                        <a class="layui-btn layui-btn-sm layui-btn-normal" href="{:nnzs_url('nnzs/setup',['kind'=>'template','key'=>'x'])}">导入 X 分类</a>
+                        <a class="layui-btn layui-btn-sm layui-btn-primary" href="{:nnzs_url('nnzs/replace')}">自动替换{if condition="$replist_count gt 0"}（{$replist_count}）{/if}</a>
+                        <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/rsyncop',['op'=>'reregister','back'=>'index'])}" confirm="向助手服务端补登记本站（启用异步采集权限）？">补登记站点</a>
+                    </div>
+                    <div class="nnzs-danger-zone">
+                        <div class="nnzs-danger-zone-title">高危数据维护（执行前自动备份到 application/data/backup/nnzs/）</div>
+                        <div class="nnzs-action-group">
+                            <a class="layui-btn layui-btn-sm layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/groups')}" confirm="游客/默认会员/VIP会员将可访问全部分类（保留自定义组名，执行前自动备份），确定？">重置会员组权限</a>
+                            <a class="layui-btn layui-btn-sm layui-btn-danger nnzs-ajax" data-href="{:nnzs_url('nnzs/cleartype')}" confirm="将清空本站全部分类（执行前自动备份到 application/data/backup/nnzs/），确定？">清空全部分类</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="layui-card">
+                <div class="layui-card-header">
+                    <span class="nnzs-head-title"><span class="nnzs-head-dot" aria-hidden="true"></span>环境与连通性一键体检</span>
+                    <button type="button" class="layui-btn layui-btn-xs" id="nnzsHealthBtn">开始体检</button>
+                </div>
+                <div class="layui-card-body">
+                    <div id="nnzsHealthBox" role="status" aria-live="polite" class="nnzs-tip">点击右上角「开始体检」，一键检测 PHP 扩展、目录写权限、视频判重规则、站点域名、助手服务端延迟与备份空间占用。</div>
                 </div>
             </div>
         </div>
+
         <div class="layui-col-md6">
             <div class="layui-card">
-                <div class="layui-card-header">版本与登记信息</div>
+                <div class="layui-card-header">
+                    <span class="nnzs-head-title"><span class="nnzs-head-dot" aria-hidden="true"></span>版本、在线更新与登记信息</span>
+                    <button type="button" class="layui-btn layui-btn-xs layui-btn-primary nnzs-ajax" data-href="{:nnzs_url('nnzs/checkupdate')}">检查更新</button>
+                </div>
                 <div class="layui-card-body">
-                    <table class="layui-table nnzs-kv" lay-size="sm">
-                        <tr><td>助手版本</td><td>{$conf.version|htmlspecialchars}</td></tr>
-                        <tr><td>服务端最新</td><td>{$upgrade.remote|htmlspecialchars} {$d.code.updatetime|default=''|htmlspecialchars}
-                            {if condition="$upgrade.available"}<span class="layui-badge">有新版本</span>
-                            <span class="nnzs-tip">独立插件更新：先禁用，覆盖 addons/niuniuzs 后重新启用。</span>{/if}</td></tr>
-                        <tr><td>服务端地址</td><td>{$store_url|htmlspecialchars}</td></tr>
-                        <tr><td>初始化时间</td><td>{$conf.installed_at|htmlspecialchars}</td></tr>
-                        <tr><td>登记域名</td><td>{$conf.domian|htmlspecialchars}</td></tr>
-                        <tr><td>登记状态</td><td>{if condition="!empty($reg.ok)"}<span class="nnzs-badge-ok">{$reg.msg|htmlspecialchars}</span>{else /}<span style="color:#FF5722">{$reg.msg|default='未登记'|htmlspecialchars}</span>{/if}</td></tr>
-                    </table>
-                    {if condition="!empty($d['code']['newlog'])"}
-                    <div class="nnzs-tip">更新日志：{$d.code.newlog|strip_tags|htmlspecialchars|nl2br}</div>
+                    <div class="nnzs-ver-banner">
+                        <div class="nnzs-ver-nums">
+                            <div class="nnzs-ver-chip"><small>当前版本</small><strong>v{$upgrade.local|htmlspecialchars}</strong></div>
+                            <span style="color:var(--nnzs-accent);font-weight:700" aria-hidden="true">→</span>
+                            <div class="nnzs-ver-chip"><small>服务端最新{if condition="$upgrade.updatetime neq ''"} · {$upgrade.updatetime|htmlspecialchars}{/if}</small><strong>{if condition="$upgrade.remote neq ''"}v{$upgrade.remote|htmlspecialchars}{else /}暂未获取{/if}</strong></div>
+                        </div>
+                        <div>
+                            {if condition="$upgrade.available"}<span class="nnzs-badge-warn">发现新版本</span>
+                            {elseif condition="$upgrade.valid" /}<span class="nnzs-badge-ok">已是最新版本</span>{/if}
+                        </div>
+                    </div>
+
+                    {if condition="$upgrade.available"}
+                    <div class="nnzs-upgrade-callout">
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                            <button type="button" class="layui-btn layui-btn-sm nnzs-ajax" data-href="{:nnzs_url('nnzs/upgradeapply',['to'=>$upgrade['remote'],'auto'=>1])}" confirm="将自动下载校验 v{$upgrade.remote|htmlspecialchars} 升级包、备份现有插件文件并同步更新（保留全部配置和口令，失败自动回滚），确认立即升级？">一键在线升级到 v{$upgrade.remote|htmlspecialchars}</button>
+                            {if condition="$upgrade.downloaded"}
+                            <button type="button" class="layui-btn layui-btn-xs layui-btn-primary nnzs-ajax" data-href="{:nnzs_url('nnzs/upgradeapply',['to'=>$upgrade['remote'],'auto'=>0])}" confirm="使用本地已校验的 v{$upgrade.remote|htmlspecialchars} 升级包执行升级？">应用已下载包</button>
+                            {else /}
+                            <button type="button" class="layui-btn layui-btn-xs layui-btn-primary nnzs-ajax" data-href="{:nnzs_url('nnzs/update',['to'=>$upgrade['remote']])}" confirm="先下载并校验 v{$upgrade.remote|htmlspecialchars} 升级包（暂不覆盖文件）？">仅下载校验</button>
+                            {/if}
+                        </div>
+                        <div class="nnzs-tip" style="margin-top:6px">自动校验 SHA256 与文件清单，升级前全量备份，支持下方一键回滚。</div>
+                    </div>
+                    {/if}
+
+                    <div class="nnzs-table-wrap">
+                        <table class="layui-table nnzs-kv" lay-size="sm">
+                            <tr><td>服务端地址</td><td><code>{$store_url|htmlspecialchars}</code></td></tr>
+                            <tr><td>初始化时间</td><td>{$conf.installed_at|htmlspecialchars}</td></tr>
+                            <tr><td>登记域名</td><td>{$conf.domian|default='-'|htmlspecialchars}</td></tr>
+                            <tr><td>登记状态</td><td>{if condition="!empty($reg.ok)"}<span class="nnzs-badge-ok">{$reg.msg|htmlspecialchars}</span>{else /}<span class="nnzs-badge-err">{$reg.msg|default='未登记'|htmlspecialchars}</span>{/if}</td></tr>
+                        </table>
+                    </div>
+
+                    {if condition="!empty($upgrade_log_html)"}
+                    <div class="nnzs-changelog">
+                        <div style="font-weight:700;color:var(--nnzs-accent-hover);margin-bottom:4px">更新日志</div>
+                        {$upgrade_log_html}
+                    </div>
+                    {/if}
+
+                    {if condition="!empty($upgrade_history)"}
+                    <div style="margin-top:12px">
+                        <div style="font-weight:700;color:var(--nnzs-text);font-size:.8125rem;margin-bottom:6px">最近升级记录（支持一键回滚）</div>
+                        <div class="nnzs-table-wrap">
+                            <table class="layui-table" lay-size="sm">
+                                <thead><tr><th scope="col">变更版本</th><th scope="col" width="60">文件</th><th scope="col">时间</th><th scope="col" width="90">操作</th></tr></thead>
+                                <tbody>
+                                {volist name="upgrade_history" id="uh"}
+                                <tr>
+                                    <td><strong>v{$uh.from|htmlspecialchars}</strong> → <strong>v{$uh.to|htmlspecialchars}</strong></td>
+                                    <td>{$uh.count}</td>
+                                    <td>{$uh.time|htmlspecialchars}</td>
+                                    <td>
+                                        {if condition="!empty($uh['can_rollback'])"}
+                                        <button type="button" class="layui-btn layui-btn-xs layui-btn-warm nnzs-ajax" data-href="{:nnzs_url('nnzs/upgraderollback',['dir'=>$uh['dir']])}" confirm="确认从备份 {$uh.dir|htmlspecialchars} 一键回滚到 v{$uh.from|htmlspecialchars}（保留全部站点配置）？">回滚 v{$uh.from|htmlspecialchars}</button>
+                                        {else /}<span class="nnzs-tip">无备份</span>{/if}
+                                    </td>
+                                </tr>
+                                {/volist}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                     {/if}
                 </div>
             </div>
@@ -51,5 +177,41 @@
     </div>
 </div>
 {include file="$nnzs_public_foot" /}
+<script>
+(function(){
+    var btn = document.getElementById('nnzsHealthBtn');
+    var box = document.getElementById('nnzsHealthBox');
+    if (!btn || !box) { return; }
+    var healthUrl = {:json_encode(nnzs_url('nnzs/health'))};
+    var token = {:json_encode(nnzs_csrf_token())};
+    function esc(s){ var d = document.createElement('span'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+    btn.addEventListener('click', function(){
+        if (btn.disabled) { return; }
+        btn.disabled = true;
+        btn.textContent = '体检中…';
+        box.innerHTML = '正在检查目录权限、PHP 扩展与助手服务端连通性，请稍候…';
+        $.post(healthUrl, { __token__: token }, function(res){
+            if (res.code != 1 || !res.data || !res.data.items) {
+                box.innerHTML = '<span class="nnzs-text-err">' + esc(res.msg || '体检失败') + '</span>';
+                return;
+            }
+            var d = res.data;
+            var html = '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><strong style="color:var(--nnzs-text)">体检结果：</strong><span class="nnzs-badge-ok">正常 ' + d.ok_count + '</span><span class="nnzs-badge-warn">注意 ' + d.warn_count + '</span><span class="nnzs-badge-err">异常 ' + d.fail_count + '</span></div>';
+            html += '<div class="nnzs-table-wrap"><table class="layui-table" lay-size="sm"><thead><tr><th scope="col" width="130">检查项</th><th scope="col" width="66">状态</th><th scope="col">详情与建议</th></tr></thead><tbody>';
+            d.items.forEach(function(it){
+                var badge = it.status === 'ok' ? '<span class="nnzs-badge-ok">正常</span>' : (it.status === 'warn' ? '<span class="nnzs-badge-warn">注意</span>' : '<span class="nnzs-badge-err">异常</span>');
+                html += '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + badge + '</td><td>' + esc(it.detail) + (it.fix ? '<div class="nnzs-tip" style="margin-top:3px">建议：' + esc(it.fix) + '</div>' : '') + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
+            box.innerHTML = html;
+        }, 'json').fail(function(){
+            box.innerHTML = '<span class="nnzs-text-err">体检请求失败，请刷新页面重试</span>';
+        }).always(function(){
+            btn.disabled = false;
+            btn.textContent = '重新体检';
+        });
+    });
+})();
+</script>
 </body>
 </html>

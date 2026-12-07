@@ -1,31 +1,113 @@
 {include file="$nnzs_public_head" /}
 <div class="page-container nnzs-box">
     {include file="$nnzs_nav" /}
-    <blockquote class="layui-elem-quote">牛牛助手创建的采集任务就是系统定时任务（系统 → 定时任务），在那里可统一编辑、停用、删除。
-        服务器计划任务（宝塔/crontab）每分钟访问下方「触发地址」或系统定时任务页面的测试链接即可自动采集。</blockquote>
-    <div class="my-toolbar-box">
-        <a class="layui-btn layui-btn-primary" href="{:url('timming/index')}">打开系统定时任务</a>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot" aria-hidden="true"></span>定时采集 · 宝塔面板一键脚本（含 X-Nnzs-Token）</span>
+            <span class="nnzs-badge-ok">一条计划任务托管全部采集</span>
+        </div>
+        <div class="layui-card-body">
+            <div class="nnzs-cron-box" style="margin-top:0">
+                <div class="nnzs-cron-row">
+                    <label for="nnzs-collect-origin">本站访问地址</label>
+                    <input id="nnzs-collect-origin" type="text" class="layui-input" value="{$site_base|htmlspecialchars}" placeholder="例如 https://www.yourdomain.com">
+                    <span class="nnzs-tip">依次触发下方全部「启用」状态的采集任务，无需逐个在宝塔建任务</span>
+                </div>
+                <div class="nnzs-terminal">
+                    <div class="nnzs-terminal-bar">
+                        <span class="nnzs-terminal-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span>Shell 脚本 · 定时触发全部已启用采集任务</span>
+                    </div>
+                    <textarea id="nnzs-collect-script" class="nnzs-cron-code" readonly spellcheck="false" aria-label="宝塔定时采集 Shell 脚本"></textarea>
+                </div>
+                <div class="nnzs-cron-btns">
+                    <button type="button" class="layui-btn layui-btn-sm" id="nnzsCopyColSh">一键复制宝塔采集脚本</button>
+                    <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="nnzsDownColSh">下载 .sh 脚本文件</button>
+                    <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="nnzsCopyColCron">复制 Linux crontab 命令</button>
+                    <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="nnzsCopyColUrl">复制宝塔「访问URL」地址（备选）</button>
+                </div>
+                <ol class="nnzs-baota-steps">
+                    <li><strong>登录宝塔面板</strong>：点击左侧菜单 <strong>「计划任务」</strong>。</li>
+                    <li><strong>新建任务</strong>：任务类型选择 <strong>「Shell脚本」</strong>，任务名称填 <code>牛牛助手-定时采集</code>。</li>
+                    <li><strong>设置周期</strong>：推荐选 <strong>「每小时」</strong>（如每小时第 10 分钟执行）。</li>
+                    <li><strong>粘贴脚本并添加</strong>：点上方 <strong>「一键复制宝塔采集脚本」</strong> 粘贴到脚本框，点击 <strong>「添加任务」</strong>。</li>
+                    <li><strong>点击执行看日志</strong>：点右侧 <strong>「执行」→「日志」</strong> 即可看到采集输出。</li>
+                </ol>
+            </div>
+        </div>
     </div>
-    <table class="layui-table" lay-size="sm">
-        <thead><tr><th width="160">任务名</th><th>说明</th><th width="60">来源</th><th width="60">状态</th><th width="130">上次运行</th><th width="150">操作</th></tr></thead>
-        <tbody>
-        {volist name="list" id="vo"}
-        <tr>
-            <td>{$vo.name|htmlspecialchars}</td>
-            <td>{$vo.des|default=''|htmlspecialchars}</td>
-            <td>{if condition="$vo.managed"}<span class="layui-badge layui-bg-blue">助手</span>{else}<span class="layui-badge layui-bg-gray">系统</span>{/if}</td>
-            <td>{if condition="($vo['status'] ?? '') eq '1'"}<span class="nnzs-badge-ok">启用</span>{else}<span class="nnzs-badge-no">停用</span>{/if}</td>
-            <td>{if condition="!empty($vo['runtime'])"}{$vo.runtime|date='Y-m-d H:i',###}{else}-{/if}</td>
-            <td>
-                <a class="layui-badge-rim" target="_blank" href="{$vo.trigger|htmlspecialchars}">立即运行</a>
-                <a class="layui-badge-rim j-iframe" data-href="{:url('timming/info')}?id={$vo.key|rawurlencode}" href="javascript:;">编辑</a>
-            </td>
-        </tr>
-        {/volist}
-        {if condition="empty($list)"}<tr><td colspan="6" align="center">暂无定时任务</td></tr>{/if}
-        </tbody>
-    </table>
+
+    <div class="layui-card">
+        <div class="layui-card-header">
+            <span class="nnzs-head-title"><span class="nnzs-head-dot" aria-hidden="true"></span>系统定时任务列表</span>
+            <a class="layui-btn layui-btn-xs layui-btn-primary" href="{:nnzs_url('timming/index')}">打开系统定时任务</a>
+        </div>
+        <div class="layui-card-body">
+            <p class="nnzs-tip" style="margin-bottom:10px">牛牛助手创建的采集任务保存在系统定时任务（系统 → 定时任务），可统一编辑、停用或删除。</p>
+            <div class="nnzs-table-wrap">
+                <table class="layui-table" lay-size="sm">
+                    <thead><tr><th scope="col" width="160">任务名</th><th scope="col">说明</th><th scope="col" width="76">来源</th><th scope="col" width="76">状态</th><th scope="col" width="135">上次运行</th><th scope="col" width="150">操作</th></tr></thead>
+                    <tbody>
+                    {volist name="list" id="vo"}
+                    <tr>
+                        <td><strong>{$vo.name|htmlspecialchars}</strong></td>
+                        <td>{$vo.des|default=''|htmlspecialchars}</td>
+                        <td>{if condition="$vo.managed"}<span class="layui-badge layui-bg-blue">助手</span>{else}<span class="layui-badge layui-bg-gray">系统</span>{/if}</td>
+                        <td>{if condition="($vo['status'] ?? '') eq '1'"}<span class="nnzs-badge-ok">启用</span>{else}<span class="nnzs-badge-no">停用</span>{/if}</td>
+                        <td>{if condition="!empty($vo['runtime'])"}{$vo.runtime|date='Y-m-d H:i',###}{else}-{/if}</td>
+                        <td>
+                            <a class="layui-badge-rim" target="_blank" href="{$vo.trigger|htmlspecialchars}">立即运行</a>
+                            <a class="layui-badge-rim j-iframe" data-href="{:nnzs_url('timming/info',['id'=>$vo['key']])}" href="javascript:;">编辑</a>
+                        </td>
+                    </tr>
+                    {/volist}
+                    {if condition="empty($list)"}<tr><td colspan="6" align="center" class="nnzs-tip">暂无定时任务（可在「资源推荐」中为已配置资源添加定时任务）</td></tr>{/if}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 {include file="$nnzs_public_foot" /}
+<script>
+layui.use('layer', function(){
+    var layer = layui.layer;
+    var authKey = {:json_encode($auth_key)};
+    var apiEntry = {:json_encode($api_entry)};
+    function sq(s){ return "'" + String(s || '').replace(/'/g, "'\"'\"'") + "'"; }
+    function origin(){
+        var el = document.getElementById('nnzs-collect-origin');
+        var v = el ? $.trim(el.value) : '';
+        if (!v && window.location && window.location.origin) { v = window.location.origin; if (el) { el.value = v; } }
+        return v.replace(/\/+$/, '');
+    }
+    function ep(){ return origin() + apiEntry + '/auto/update'; }
+    function buildSh(){
+        return '#!/bin/bash\n# 牛牛助手 - 定时采集脚本（自动触发全部已启用采集任务）\ncurl -fsSL --max-time 300 \\\n  -H ' + sq('X-Nnzs-Token: ' + authKey) + ' \\\n  ' + sq(ep()) + '\necho ""\n';
+    }
+    function sync(){ var t = document.getElementById('nnzs-collect-script'); if (t) { t.value = buildSh(); } }
+    function cp(text, msg){
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){ layer.msg(msg, { time: 1800 }); });
+        } else {
+            var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); layer.msg(msg, { time: 1800 }); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+    }
+    sync();
+    $('#nnzs-collect-origin').on('input change', sync);
+    $('#nnzsCopyColSh').on('click', function(){ cp(buildSh(), '已复制宝塔定时采集 Shell 脚本（含 X-Nnzs-Token）'); });
+    $('#nnzsCopyColCron').on('click', function(){ cp('10 * * * * curl -fsSL --max-time 300 -H ' + sq('X-Nnzs-Token: ' + authKey) + ' ' + sq(ep()) + ' >/dev/null 2>&1', '已复制 Linux crontab 定时采集命令'); });
+    $('#nnzsCopyColUrl').on('click', function(){ cp(ep() + '?token=' + encodeURIComponent(authKey), '已复制宝塔「访问URL」定时采集地址'); });
+    $('#nnzsDownColSh').on('click', function(){
+        var blob = new Blob([buildSh()], { type: 'text/x-shellscript;charset=utf-8' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'nnzs-collect.sh';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+    });
+});
+</script>
 </body>
 </html>

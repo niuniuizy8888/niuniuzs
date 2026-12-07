@@ -77,10 +77,10 @@ class TypeImporter
         return $added;
     }
 
-    /** 同名存在则返回其 ID，否则新建 */
+    /** 同模块同名存在则返回其 ID，否则新建（限定 type_mid 避免视频/文章分类串用） */
     private static function ensure($name, $pid, $mid, &$added)
     {
-        $row = Db::name('type')->where('type_name', $name)->find();
+        $row = Db::name('type')->where('type_mid', (int)$mid)->where('type_name', $name)->find();
         if (!empty($row)) {
             return (int)$row['type_id'];
         }
@@ -92,7 +92,7 @@ class TypeImporter
             throw new \RuntimeException('保存分类「' . $name . '」失败：' . (is_array($res) ? $res['msg'] : ''));
         }
         $added++;
-        $row = Db::name('type')->where('type_name', $name)->find();
+        $row = Db::name('type')->where('type_mid', (int)$mid)->where('type_name', $name)->find();
         return empty($row) ? 0 : (int)$row['type_id'];
     }
 

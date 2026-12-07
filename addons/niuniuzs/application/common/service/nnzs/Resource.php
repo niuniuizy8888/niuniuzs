@@ -245,11 +245,12 @@ class Resource
                     return self::videoTree($tree['class']);
                 }
             }
-            // 没有独立分类接口的资源站仍使用原采集地址，包括线路路径及查询参数。
+            // 没有独立分类接口的资源站仍使用原采集地址，统一经 Http::send() 做超时、大小与 SSRF 校验。
             $cjurl = explode('#', $cjurl, 2)[0];
             $url = $cjurl . (strpos($cjurl, '?') === false ? '?' : '&') . 'ac=list';
-            $body = mac_curl_get($url, [], '', false);
-            $data = is_string($body) ? json_decode(trim($body, "\xEF\xBB\xBF \r\n\t"), true) : null;
+            $resp = Http::send($url, null, 15000, ['Accept: application/json']);
+            $body = ($resp['ok'] && $resp['status'] === 200) ? $resp['body'] : '';
+            $data = $body !== '' ? json_decode(trim($body, "\xEF\xBB\xBF \r\n\t"), true) : null;
             return array_values(array_filter((array)($data['class'] ?? []), function ($row) {
                 return is_array($row) && (!isset($row['type_mid']) || (string)$row['type_mid'] === '1');
             }));
