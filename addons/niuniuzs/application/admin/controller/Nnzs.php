@@ -183,9 +183,36 @@ class Nnzs extends Base
                 if (strpos($key, $a['cjflag'] . '_') === 0 && isset($videoTypes[(int)$target])) { $a['bound_count']++; }
             }
             $a['ready'] = $a['collect_id'] && $a['bound_count'] > 0 && $a['has_player'];
+            $a['featured'] = Store::isFeaturedSource($a);
+            $rawTg = trim((string)($a['tggroup'] ?? ($a['tg'] ?? '')));
+            $a['tg_url'] = rtrim($rawTg, '#');
+            $a['help_url'] = trim((string)($a['help'] ?? ''));
+            $a['sn_label'] = trim((string)($a['sn_name'] ?? ''));
+            $typeStr = trim((string)($a['type'] ?? ''));
+            $a['type_short'] = $typeStr === '影视资源' ? '影视' : ($typeStr !== '' ? $typeStr : '综合');
+            $a['type_is_x'] = stripos($typeStr, 'x') !== false || strpos($typeStr, '18') !== false;
+            $newname = trim((string)($a['newname'] ?? ''));
+            $featureTags = [];
+            if ($newname !== '') {
+                $parts = preg_split('/[,，|、\/·\s]+/u', $newname);
+                if (is_array($parts)) {
+                    foreach ($parts as $p) {
+                        $p = trim($p);
+                        if ($p !== '') {
+                            $featureTags[] = $p;
+                        }
+                    }
+                }
+            }
+            $a['feature_tags'] = $featureTags;
             $list[] = $a;
         }
-        return $this->page('resource', ['d' => $d, 'list' => $list, 'inrule' => Health::vodInruleStatus()]);
+        $counts = ['all' => count($list), 'video' => 0, 'x' => 0, 'ready' => 0];
+        foreach ($list as $it) {
+            if (!empty($it['type_is_x'])) { $counts['x']++; } else { $counts['video']++; }
+            if (!empty($it['ready'])) { $counts['ready']++; }
+        }
+        return $this->page('resource', ['d' => $d, 'list' => $list, 'counts' => $counts, 'inrule' => Health::vodInruleStatus()]);
     }
 
     public function setup()
@@ -774,6 +801,7 @@ class Nnzs extends Base
             $rPct = $rTot > 0 ? min(100, (int)round($rProg * 100 / $rTot)) : 0;
             $rows[] = [
                 'from_code' => $from, 'name' => trim((string)($api['name'] ?? '')) ?: '未命名资源',
+                'featured' => Store::isFeaturedSource($api),
                 'onboard' => (bool)Rsync::resolve($from, $d),
                 'remote' => $rem, 'remote_time' => $t['remote_time'] ?? 0,
                 'remote_prog' => $rProg, 'remote_total' => $rTot, 'remote_pct' => $rPct,

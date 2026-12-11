@@ -84,8 +84,8 @@
                 <thead><tr><th scope="col" class="nnzs-fit">资源</th><th scope="col" class="nnzs-fit">接入</th><th scope="col">助手服务端进度</th><th scope="col">本站接收</th><th scope="col" class="nnzs-fit">操作</th></tr></thead>
                 <tbody>
                 {volist name="rows" id="vo"}
-                <tr data-rsync-from="{$vo.from_code|htmlspecialchars}">
-                    <td><strong class="nnzs-source-name">{$vo.name|htmlspecialchars}</strong></td>
+                <tr data-rsync-from="{$vo.from_code|htmlspecialchars}"{if condition="!empty($vo['featured'])"} class="is-featured"{/if}>
+                    <td>{if condition="!empty($vo['featured'])"}<strong class="nnzs-source-name nnzs-source-featured">{$vo.name|htmlspecialchars}</strong>{else /}<strong class="nnzs-source-name">{$vo.name|htmlspecialchars}</strong>{/if}</td>
                     <td class="nnzs-fit">{if condition="$vo.onboard"}<span class="nnzs-badge-ok">已接入</span>{else}<span class="nnzs-badge-no">未接入</span>{/if}</td>
                     <td class="nnzs-progress" data-col="remote">{if condition="!empty($vo['remote'])"}
                         <div><strong>{$vo.remote.label|default=$vo.remote.msg|htmlspecialchars}</strong> · {$vo.remote_prog} / {$vo.remote_total} 页（{$vo.remote_pct}%），失败 {$vo.remote.fail|default='0'|htmlspecialchars}</div>

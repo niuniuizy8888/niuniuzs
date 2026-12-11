@@ -88,11 +88,22 @@ foreach (['index', 'resource', 'poster', 'replace', 'crons', 'rsync', 'config', 
     $ok = strlen($html) > 1000
         && strpos($html, '联系TG客服') !== false
         && preg_match('/(?<!联系)TG客服/', $html) !== 1
+        && strpos($html, '牛牛助手软件版') !== false
+        && strpos($html, 'https://niuniucaiji.com/') !== false
         && strpos($html, '--nnzs-card-bg:#EEF6F3') !== false
         && strpos($html, 'nnzs-topbar') !== false
         && strpos($html, 'nnzs-head-dot') !== false;
     if ($act === 'replace') {
         $ok = $ok && strpos($html, '/?macapi') === false && strpos($html, 'replist') === false;
+    }
+    if ($act === 'resource') {
+        $firstRow = preg_match('/<tbody[^>]*>\s*<tr\s+data-source-name="([^"]+)"[^>]*class="is-featured">.*?nnzs-source-featured/s', $html, $m) === 1;
+        $hasMeta = strpos($html, 'nnzs-src-feat') !== false
+            && strpos($html, 'nnzs-src-sn') !== false
+            && strpos($html, '>官网</a>') !== false
+            && strpos($html, '>群组</a>') !== false
+            && strpos($html, '>帮助</a>') !== false;
+        $ok = $ok && $firstRow && strpos($m[1], '无尽无水印') !== false && $hasMeta;
     }
     $assert($ok, "Admin page '{$act}' renders cleanly with theme & label");
 }

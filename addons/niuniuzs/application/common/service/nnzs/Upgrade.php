@@ -538,8 +538,12 @@ class Upgrade
             });
 
             $from = self::localVersion();
-            $bdir = APP_PATH . 'data/backup/nnzs/upgrade-' . date('Ymd-His') . '-'
-                . preg_replace('/[^0-9A-Za-z.\-]/', '', $from) . '-' . $m['version'] . '/';
+            $baseDir = APP_PATH . 'data/backup/nnzs/upgrade-' . date('Ymd-His') . '-'
+                . preg_replace('/[^0-9A-Za-z.\-]/', '', $from) . '-' . $m['version'];
+            $bdir = $baseDir . '/';
+            for ($try = 2; is_dir($bdir) && $try <= 20; $try++) {
+                $bdir = $baseDir . '-' . $try . '/';
+            }
             if (!@mkdir($bdir, 0755, true)) {
                 return ['code' => 0, 'msg' => '无法创建升级备份目录'];
             }

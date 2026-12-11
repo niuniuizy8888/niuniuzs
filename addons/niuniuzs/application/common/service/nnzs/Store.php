@@ -113,7 +113,7 @@ class Store
             'version'   => is_array($pick('code')) ? $pick('code') : [],
             'code'      => is_array($pick('code')) ? $pick('code') : [],
             'imglist'   => self::rows($pick('imglist')),
-            'apilist'   => self::rows($pick('apilist')),
+            'apilist'   => self::orderApilist(self::rows($pick('apilist'))),
             'apijsonlist' => self::rows($pick('apijsonlist')),
             'replist'   => self::rows($pick('replist')),
             'img_total' => is_numeric($pick('img', 0)) ? (int)$pick('img', 0) : 0,
@@ -160,6 +160,32 @@ class Store
         $host = strtolower((string)parse_url($url, PHP_URL_HOST));
         $telegram = in_array($host, ['t.me', 'telegram.me', 'www.t.me', 'www.telegram.me'], true);
         return ['url' => $url, 'label' => $telegram ? '联系TG客服' : '联系在线客服'];
+    }
+
+    /** 是否为主推资源站（无尽无水印版本：置顶并标红展示） */
+    public static function isFeaturedSource(array $row)
+    {
+        $code = strtolower(trim((string)($row['apiinfo'] ?? ($row['code'] ?? ''))));
+        if ($code === 'wjwsym3u8') {
+            return true;
+        }
+        $name = trim((string)($row['name'] ?? ''));
+        return $name !== '' && (strpos($name, '无尽无水印') !== false || strpos($name, '无尽资源站无水印') !== false);
+    }
+
+    /** 将主推资源站排在第一位，保留其余资源原有排序 */
+    public static function orderApilist(array $list)
+    {
+        $top = [];
+        $rest = [];
+        foreach ($list as $row) {
+            if (is_array($row) && self::isFeaturedSource($row)) {
+                $top[] = $row;
+            } else {
+                $rest[] = $row;
+            }
+        }
+        return array_merge($top, $rest);
     }
 
     /** 根据 apiinfo 找资源站条目 */
