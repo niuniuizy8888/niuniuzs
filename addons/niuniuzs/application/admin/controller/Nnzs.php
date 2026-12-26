@@ -77,7 +77,7 @@ class Nnzs extends Base
                 return is_string($url) && rtrim(trim($url), '/') !== $contactUrl;
             };
             $this->assign('nnzs_ad', [
-                'imgadlist' => $sd['imgadlist'] ?? [], 'imglist' => array_values(array_filter($sd['imglist'] ?? [], $otherLink)),
+                'imgadlist' => $sd['imgadlist'] ?? [], 'imglist' => $sd['imglist'] ?? [],
                 'nvalist' => array_values(array_filter($sd['nvalist'] ?? [], $otherLink)),
                 'qq' => $contact['url'], 'contact_label' => $contact['label'], 'info' => Store::richHtml($sd['info'] ?? ''),
             ]);

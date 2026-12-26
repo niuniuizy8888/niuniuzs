@@ -93,6 +93,18 @@ foreach (['index', 'resource', 'poster', 'replace', 'crons', 'rsync', 'config', 
         && strpos($html, '--nnzs-card-bg:#EEF6F3') !== false
         && strpos($html, 'nnzs-topbar') !== false
         && strpos($html, 'nnzs-head-dot') !== false;
+    if ($act === 'index') {
+        $sd = \app\common\service\nnzs\Store::data();
+        $allImgAdsOk = true;
+        foreach ($sd['imglist'] ?? [] as $adItem) {
+            $adName = trim((string)($adItem['name'] ?? ''));
+            $adUrl = trim((string)($adItem['url'] ?? ''));
+            if ($adName !== '' && mac_is_http_url($adUrl) && strpos($html, htmlspecialchars($adName)) === false) {
+                $allImgAdsOk = false;
+            }
+        }
+        $assert($allImgAdsOk, 'All imglist text ads render even when sharing support URL');
+    }
     if ($act === 'replace') {
         $ok = $ok && strpos($html, '/?macapi') === false && strpos($html, 'replist') === false;
     }
